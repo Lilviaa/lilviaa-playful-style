@@ -178,11 +178,13 @@ def _build_item_summary(order_data: dict) -> str:
     items = order_data.get("items") or order_data.get("order_items") or []
     parts = []
     for item in items:
-        product = item.get("product_variants", {}).get("products", {}) or item
-        name = product.get("name", item.get("name", "Item"))
-        qty = item.get("quantity", item.get("qty", 1))
+        variants = item.get("product_variants") if isinstance(item.get("product_variants"), dict) else {}
+        product = variants.get("products") if isinstance(variants.get("products"), dict) else {}
+        name = product.get("name") or item.get("product_name_snapshot") or item.get("name") or "Item"
+        qty = item.get("quantity") or item.get("qty") or 1
         parts.append(f"{name} x{qty}")
     return ", ".join(parts) if parts else "Order items"
+
 
 
 def format_order_id(order_id: str, order: dict = None) -> str:
@@ -418,11 +420,15 @@ def send_order_delivered(order_data: dict):
 
 def send_order_shipped_update(order_data: dict):
     """
-    Send the 'order_shipped_update_v2' WhatsApp template.
+    Send the 'order_shipped_update_v2' WhatsApp template (Option 1 - 5 parameters).
     Template variables:
       {{1}} = Customer name
-      {{2}} = Order ID
+      {{2}} = Order ID (e.g. ORD-LIL-0001)
+      {{3}} = Product Details (e.g. Cotton Kurti Set x2, Printed Dupatta x1)
+      {{4}} = Courier Partner (e.g. ST Courier or DTDC)
+      {{5}} = Tracking Number
     """
+    logger.info(f"[WA-DIAG] send_order_shipped_update CALLED for order={order_data.get('id')}")
     try:
         address = order_data.get("addresses") or order_data.get("shipping_address") or {}
         if isinstance(address, list):
@@ -430,26 +436,46 @@ def send_order_shipped_update(order_data: dict):
 
         customer_phone = address.get("phone") or order_data.get("phone")
         if not customer_phone:
+            logger.warning(
+                f"No customer phone for order {order_data.get('id')}. "
+                "Skipping WhatsApp shipped update."
+            )
             return
 
         customer_name = address.get("full_name", order_data.get("full_name", "Customer"))
         short_id = _get_order_short_id(order_data)
-        
+        item_summary = _build_item_summary(order_data)
+        courier_partner = order_data.get("courier_name") or "ST Courier"
+        tracking_number = order_data.get("tracking_number") or order_data.get("awb_code") or "N/A"
+
         components = [
             {
                 "type": "body",
                 "parameters": [
                     {"type": "text", "text": str(customer_name)},
-                    {"type": "text", "text": short_id},
+                    {"type": "text", "text": str(short_id)},
+                    {"type": "text", "text": str(item_summary)},
+                    {"type": "text", "text": str(courier_partner)},
+                    {"type": "text", "text": str(tracking_number)},
                 ],
             }
         ]
 
-        send_template_message(
+        template_name = os.environ.get("WHATSAPP_SHIPPED_TEMPLATE", "order_shipped_update_v2")
+        res = send_template_message(
             to=customer_phone,
-            template_name="order_shipped_update_v2",
+            template_name=template_name,
             language_code="en",
             components=components,
         )
+        if not res and template_name == "order_shipped_update_v2":
+            logger.info("Retrying with template name 'order_shipped_update'...")
+            send_template_message(
+                to=customer_phone,
+                template_name="order_shipped_update",
+                language_code="en",
+                components=components,
+            )
     except Exception as e:
         logger.error(f"Error in WA order shipped for order {order_data.get('id')}: {str(e)}")
+

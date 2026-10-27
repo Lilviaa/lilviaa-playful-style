@@ -8,19 +8,20 @@ import {
 import { Order, OrderStatus } from "@/lib/admin/orders-api";
 import { OrderStatusStepper } from "./order-status-stepper";
 import { formatINR } from "@/lib/cart";
-import { formatOrderId } from "@/lib/utils";
+import { formatOrderId, cn } from "@/lib/utils";
 import { OrderStatusBadge } from "./order-status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Printer, RefreshCcw, XCircle, RotateCcw, Loader2, Truck } from "lucide-react";
+import { Printer, RefreshCcw, XCircle, RotateCcw, Loader2, Truck, Send } from "lucide-react";
 import {
   useUpdateOrderStatus,
   useUpdateTracking,
   useUpdateCallConfirmed,
 } from "@/lib/admin/orders-api";
 import { useCreateReturn, ReturnReason, RefundMethod } from "@/lib/admin/returns-api";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -54,29 +55,72 @@ export function OrderDetailDrawer({ order, isOpen, onClose, onPrint }: OrderDeta
   const { mutate: createReturn, isPending: creatingReturn } = useCreateReturn();
 
   const [trackingNumber, setTrackingNumber] = useState(order?.tracking_number || "");
+  const [courierName, setCourierName] = useState(order?.courier_name || "ST Courier");
+  const [customCourier, setCustomCourier] = useState("");
+  const [showShipModal, setShowShipModal] = useState(false);
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [returnReason, setReturnReason] = useState<ReturnReason>("size_issue");
   const [returnNote, setReturnNote] = useState("");
   const [hasVideo, setHasVideo] = useState(false);
 
-  // Sync tracking input when order changes
-  if (
-    order &&
-    order.tracking_number !== trackingNumber &&
-    trackingNumber === "" &&
-    !order.tracking_number
-  ) {
-    // Only reset if both are effectively empty
-  }
+  // Sync state when order changes
+  useEffect(() => {
+    if (order) {
+      setTrackingNumber(order.tracking_number || "");
+      const cName = order.courier_name || "ST Courier";
+      if (cName === "ST Courier" || cName === "DTDC") {
+        setCourierName(cName);
+        setCustomCourier("");
+      } else {
+        setCourierName("Other");
+        setCustomCourier(cName);
+      }
+    }
+  }, [order?.id, order?.tracking_number, order?.courier_name]);
 
   if (!order) return null;
 
   const handleUpdateStatus = (newStatus: OrderStatus) => {
+    if (newStatus === "shipped") {
+      setShowShipModal(true);
+      return;
+    }
     updateStatus({ orderId: order.id, status: newStatus });
   };
 
+  const handleConfirmShip = () => {
+    const finalCourier = courierName === "Other" ? customCourier.trim() : courierName;
+    if (!finalCourier) {
+      toast.error("Please select or enter a Courier Partner.");
+      return;
+    }
+    if (!trackingNumber.trim()) {
+      toast.error("Please enter a Tracking Number before marking as shipped.");
+      return;
+    }
+
+    updateStatus(
+      {
+        orderId: order.id,
+        status: "shipped",
+        courierName: finalCourier,
+        trackingNumber: trackingNumber.trim(),
+      },
+      {
+        onSuccess: () => {
+          setShowShipModal(false);
+        },
+      }
+    );
+  };
+
   const handleSaveTracking = () => {
-    updateTracking({ orderId: order.id, trackingNumber });
+    const finalCourier = courierName === "Other" ? customCourier.trim() : courierName;
+    updateTracking({
+      orderId: order.id,
+      trackingNumber: trackingNumber.trim(),
+      courierName: finalCourier || undefined,
+    });
   };
 
 
@@ -198,19 +242,58 @@ export function OrderDetailDrawer({ order, isOpen, onClose, onPrint }: OrderDeta
 
             {order.order_source !== "offline" && (
               <div className="pt-6 border-t border-cocoa/10">
-                <div className="mb-3">
-                  <h3 className="font-semibold text-cocoa">Tracking</h3>
-                  <Label className="text-xs text-muted-foreground mt-2 mb-1.5 block">Manual Tracking Number</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Enter tracking number"
-                      defaultValue={order.tracking_number || ""}
-                      onChange={(e) => setTrackingNumber(e.target.value)}
-                      className="bg-sand/30 border-cocoa/20"
-                    />
-                    <Button onClick={handleSaveTracking} variant="secondary" className="rounded-full shrink-0">
-                      Save
-                    </Button>
+                <div className="mb-3 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold text-cocoa">Shipping & Tracking</h3>
+                    {order.status === "shipped" && (
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                        Shipped
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1.5 block">Courier Partner</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {["ST Courier", "DTDC", "Other"].map((partner) => (
+                        <button
+                          key={partner}
+                          type="button"
+                          onClick={() => setCourierName(partner)}
+                          className={cn(
+                            "py-1.5 px-2 text-xs font-medium rounded-lg border transition-all text-center",
+                            courierName === partner
+                              ? "border-emerald-600 bg-emerald-50 text-emerald-700 font-semibold shadow-xs"
+                              : "border-cocoa/15 bg-white text-cocoa/80 hover:bg-sand/30"
+                          )}
+                        >
+                          {partner}
+                        </button>
+                      ))}
+                    </div>
+                    {courierName === "Other" && (
+                      <Input
+                        placeholder="Courier name"
+                        value={customCourier}
+                        onChange={(e) => setCustomCourier(e.target.value)}
+                        className="mt-2 text-xs bg-sand/30 border-cocoa/20"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <Label className="text-xs text-muted-foreground mb-1.5 block">Tracking Number / AWB</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Enter tracking number"
+                        value={trackingNumber}
+                        onChange={(e) => setTrackingNumber(e.target.value)}
+                        className="bg-sand/30 border-cocoa/20 font-mono text-sm"
+                      />
+                      <Button onClick={handleSaveTracking} variant="secondary" className="rounded-lg shrink-0">
+                        Save
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -321,6 +404,116 @@ export function OrderDetailDrawer({ order, isOpen, onClose, onPrint }: OrderDeta
                   }}
                 >
                   {creatingReturn ? "Creating..." : "Create Return"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* Mark as Shipped Modal with Courier & Tracking */}
+          <Dialog open={showShipModal} onOpenChange={setShowShipModal}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <div className="flex items-center gap-3 mb-1">
+                  <div className="h-10 w-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
+                    <Truck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-lg font-bold text-cocoa">
+                      Ship Order {formatOrderId(order.id, order.display_id)}
+                    </DialogTitle>
+                    <DialogDescription className="text-xs">
+                      Enter tracking details before marking as shipped. A WhatsApp alert will be sent immediately.
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="space-y-4 py-2">
+                {/* Courier Partner Selection */}
+                <div>
+                  <Label className="text-xs font-semibold text-cocoa mb-1.5 block">
+                    Courier Partner <span className="text-rose-500">*</span>
+                  </Label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {["ST Courier", "DTDC", "Other"].map((partner) => (
+                      <button
+                        key={partner}
+                        type="button"
+                        onClick={() => setCourierName(partner)}
+                        className={cn(
+                          "py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center",
+                          courierName === partner
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-700 shadow-sm ring-1 ring-emerald-600"
+                            : "border-cocoa/15 bg-white text-cocoa/80 hover:bg-sand/30"
+                        )}
+                      >
+                        {partner}
+                      </button>
+                    ))}
+                  </div>
+                  {courierName === "Other" && (
+                    <Input
+                      placeholder="Enter courier name (e.g. Professional Courier, India Post)"
+                      value={customCourier}
+                      onChange={(e) => setCustomCourier(e.target.value)}
+                      className="mt-2 text-xs bg-sand/30 border-cocoa/20"
+                    />
+                  )}
+                </div>
+
+                {/* Tracking Number Input */}
+                <div>
+                  <Label className="text-xs font-semibold text-cocoa mb-1.5 block">
+                    Tracking / AWB Number <span className="text-rose-500">*</span>
+                  </Label>
+                  <Input
+                    placeholder="e.g. ST12345678 or 2314567981"
+                    value={trackingNumber}
+                    onChange={(e) => setTrackingNumber(e.target.value)}
+                    className="bg-sand/30 border-cocoa/20 text-sm font-mono font-medium"
+                    autoFocus
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    This number will be delivered directly to the customer's WhatsApp.
+                  </p>
+                </div>
+
+                {/* WhatsApp Notification Badge */}
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 text-xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                    <Send className="h-3.5 w-3.5" />
+                    <span>WhatsApp Shipped Notification</span>
+                  </div>
+                  <p className="text-emerald-700 text-[11px] leading-relaxed">
+                    Will send template message to <strong>{order.shipping_address.fullName}</strong> (+{order.shipping_address.phone}) via <strong>{courierName === "Other" ? (customCourier || "Courier") : courierName}</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowShipModal(false)}
+                  className="rounded-lg"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleConfirmShip}
+                  disabled={updatingStatus || !trackingNumber.trim() || (courierName === "Other" && !customCourier.trim())}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-2"
+                >
+                  {updatingStatus ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Shipping...
+                    </>
+                  ) : (
+                    <>
+                      <Truck className="h-4 w-4" />
+                      Confirm & Ship Order
+                    </>
+                  )}
                 </Button>
               </DialogFooter>
             </DialogContent>

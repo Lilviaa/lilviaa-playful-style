@@ -137,6 +137,8 @@ async def send_test_whatsapp(request: Request, background_tasks: BackgroundTasks
         "gst_amount": 0.0,
         "gst_percentage": 0.0,
         "total_amount": 2247.0,
+        "courier_name": "ST Courier",
+        "tracking_number": "ST12345678",
     }
 
     print(f">>> ABOUT TO QUEUE wa_customer (func={wa_customer})")

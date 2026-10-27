@@ -23,6 +23,7 @@ import { OrderDetailDrawer } from "./order-detail-drawer";
 import { PackingSlipPrint } from "./packing-slip-print";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -57,6 +58,11 @@ export function OrderTable({ data, isLoading }: OrderTableProps) {
     }).map(indexStr => data[parseInt(indexStr)].id);
 
     if (selectedIds.length === 0) return;
+
+    if (bulkStatus === "shipped") {
+      toast.error("Orders must be shipped individually from order details to provide Courier Partner & Tracking Number for WhatsApp notification.");
+      return;
+    }
 
     bulkUpdate.mutate({ orderIds: selectedIds, status: bulkStatus }, {
       onSuccess: () => {

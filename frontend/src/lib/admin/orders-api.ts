@@ -99,10 +99,24 @@ export function useUpdateOrderStatus() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ orderId, status }: { orderId: string, status: OrderStatus }) => {
+    mutationFn: async ({
+      orderId,
+      status,
+      courierName,
+      trackingNumber,
+    }: {
+      orderId: string;
+      status: OrderStatus;
+      courierName?: string;
+      trackingNumber?: string;
+    }) => {
       const res = await apiFetch(`/admin/orders/${orderId}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({
+          status,
+          courier_name: courierName,
+          tracking_number: trackingNumber,
+        }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -124,17 +138,34 @@ export function useUpdateTracking() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ orderId, trackingNumber }: { orderId: string, trackingNumber: string }) => {
+    mutationFn: async ({
+      orderId,
+      trackingNumber,
+      courierName,
+    }: {
+      orderId: string;
+      trackingNumber: string;
+      courierName?: string;
+    }) => {
       const res = await apiFetch(`/admin/orders/${orderId}/tracking`, {
         method: "PATCH",
-        body: JSON.stringify({ tracking_number: trackingNumber }),
+        body: JSON.stringify({
+          tracking_number: trackingNumber,
+          courier_name: courierName,
+        }),
       });
-      if (!res.ok) throw new Error("Failed to update tracking");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || "Failed to update tracking");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
-      toast.success("Tracking number updated");
+      toast.success("Tracking details updated");
+    },
+    onError: (error: any) => {
+      toast.error(error.message);
     }
   });
 }

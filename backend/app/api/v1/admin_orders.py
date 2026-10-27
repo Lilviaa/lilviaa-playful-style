@@ -11,9 +11,12 @@ router = APIRouter()
 
 class StatusUpdate(BaseModel):
     status: str
+    courier_name: Optional[str] = None
+    tracking_number: Optional[str] = None
 
 class TrackingUpdate(BaseModel):
     tracking_number: str
+    courier_name: Optional[str] = None
 
 class CallConfirmedUpdate(BaseModel):
     call_confirmed: bool
@@ -166,6 +169,8 @@ def list_orders(
                 "zip": addr_snap.get("zip") or addr.get("zip", ""),
             },
             "tracking_number": o.get("tracking_number"),
+            "courier_name": o.get("courier_name"),
+            "awb_code": o.get("awb_code"),
             "call_confirmed": o.get("call_confirmed", False),
             "order_source": o.get("order_source", "online"),
             "created_at": o["created_at"],
@@ -192,7 +197,7 @@ def update_order_status(order_id: str, body: StatusUpdate, request: Request, bac
         raise AppError("'Delivered' is no longer a valid order status. Use 'shipped' as the final step.", status_code=400)
 
     # Verify order exists
-    order_res = supabase.table("orders").select("id, status, payment_method, call_confirmed").eq("id", order_id).execute()
+    order_res = supabase.table("orders").select("id, status, payment_method, call_confirmed, courier_name, tracking_number").eq("id", order_id).execute()
     if not order_res.data:
         raise AppError("Order not found", status_code=404)
 
@@ -203,20 +208,42 @@ def update_order_status(order_id: str, body: StatusUpdate, request: Request, bac
     if body.status == "packed" and order["payment_method"] == "cod" and not order.get("call_confirmed", False):
         raise AppError("COD orders require call confirmation before packing.", status_code=400)
 
-    supabase.table("orders").update({"status": body.status}).eq("id", order_id).execute()
+    # When marking as shipped, Courier Partner and Tracking Number are required
+    if body.status == "shipped" and old_status != "shipped":
+        effective_courier = body.courier_name or order.get("courier_name")
+        effective_tracking = body.tracking_number or order.get("tracking_number")
+        if not effective_courier or not str(effective_courier).strip():
+            raise AppError("Courier Partner (e.g. ST Courier, DTDC) is required before marking as shipped.", status_code=400)
+        if not effective_tracking or not str(effective_tracking).strip():
+            raise AppError("Tracking Number is required before marking as shipped.", status_code=400)
+
+    update_fields = {"status": body.status}
+    if body.courier_name:
+        update_fields["courier_name"] = str(body.courier_name).strip()
+    if body.tracking_number:
+        update_fields["tracking_number"] = str(body.tracking_number).strip()
+
+    supabase.table("orders").update(update_fields).eq("id", order_id).execute()
 
     # WhatsApp: notify customer when status transitions TO "shipped" (duplicate guard)
     if body.status == "shipped" and old_status != "shipped":
         try:
             from app.services.whatsapp import send_order_shipped_update
-            full_order_res = supabase.table("orders").select("*, addresses(*)").eq("id", order_id).execute()
+            full_order_res = supabase.table("orders").select(
+                "*, addresses(*), order_items(*, product_variants(*, products(*)))"
+            ).eq("id", order_id).execute()
             if full_order_res.data:
                 background_tasks.add_task(send_order_shipped_update, full_order_res.data[0])
         except Exception as e:
             import logging
             logging.getLogger(__name__).error(f"Failed to send shipped WA for {order_id}: {e}")
 
-    return {"id": order_id, "status": body.status}
+    return {
+        "id": order_id, 
+        "status": body.status,
+        "courier_name": update_fields.get("courier_name") or order.get("courier_name"),
+        "tracking_number": update_fields.get("tracking_number") or order.get("tracking_number"),
+    }
 
 
 @router.patch("/{order_id}/tracking", dependencies=[Depends(PreAuthRateLimit("30/minute")), Depends(require_admin)])
@@ -227,8 +254,12 @@ def update_tracking(order_id: str, body: TrackingUpdate, request: Request):
     if not order_res.data:
         raise AppError("Order not found", status_code=404)
 
-    supabase.table("orders").update({"tracking_number": body.tracking_number}).eq("id", order_id).execute()
-    return {"id": order_id, "tracking_number": body.tracking_number}
+    update_data = {"tracking_number": body.tracking_number}
+    if body.courier_name:
+        update_data["courier_name"] = body.courier_name
+
+    supabase.table("orders").update(update_data).eq("id", order_id).execute()
+    return {"id": order_id, "tracking_number": body.tracking_number, "courier_name": body.courier_name}
 
 
 @router.patch("/{order_id}/call-confirmed", dependencies=[Depends(PreAuthRateLimit("30/minute")), Depends(require_admin)])
