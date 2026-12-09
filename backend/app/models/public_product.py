@@ -11,7 +11,7 @@ class PublicProductResponse(BaseModel):
     image: str
     gallery: List[str]
     category: str
-    gender: str
+    gender: Optional[str] = None
     ageRange: str = Field(alias="age_range")  # Map from DB age_range to ageRange, wait, I can just name the field ageRange and use Field mapping, but let's use alias generator or manual dict parsing in the route.
     
     # Actually, it's safer to just define the exact fields and map them in the router to avoid alias issues with dict serialization.
@@ -34,7 +34,7 @@ class PublicProductResponse(BaseModel):
     image: str
     gallery: List[str]
     category: str
-    gender: str
+    gender: Optional[str] = None
     ageRange: str
     sizes: List[str]
     tag: Optional[str] = None

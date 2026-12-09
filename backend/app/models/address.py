@@ -28,5 +28,6 @@ class AddressUpdate(BaseModel):
 class AddressResponse(AddressBase):
     id: str
     user_id: str
+    type: Optional[str] = "Home"
     created_at: datetime
     updated_at: datetime

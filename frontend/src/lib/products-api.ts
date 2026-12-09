@@ -4,14 +4,14 @@ import { apiFetch } from "@/lib/api";
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
 export async function fetchProducts(category?: string, sort?: string, q?: string): Promise<Product[]> {
-  const url = new URL(`${API_URL}/products/`, window.location.origin);
+  const url = new URL(`${API_URL}/products`, window.location.origin);
   if (category && category !== "all") url.searchParams.append("category", category);
   if (sort && sort !== "featured") {
     const backendSort = sort.replace("-", "_");
     url.searchParams.append("sort", backendSort);
   }
   if (q) url.searchParams.append("q", q);
-  const res = await apiFetch(`/products/${url.search}`);
+  const res = await apiFetch(`/products${url.search}`);
   if (!res.ok) throw new Error("Failed to fetch products");
   return res.json();
 }
@@ -68,7 +68,7 @@ export type Category = {
 };
 
 export async function fetchCategories(): Promise<Category[]> {
-  const res = await fetch(`${API_URL}/categories/`);
+  const res = await fetch(`${API_URL}/categories`);
   if (!res.ok) throw new Error("Failed to fetch categories");
   return res.json();
 }

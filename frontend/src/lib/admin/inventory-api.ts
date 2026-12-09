@@ -15,7 +15,7 @@ export function useInventoryVariants() {
   return useQuery({
     queryKey: ["admin-inventory-variants"],
     queryFn: async (): Promise<InventoryItem[]> => {
-      const res = await apiFetch("/admin/products/");
+      const res = await apiFetch("/admin/products");
       if (!res.ok) throw new Error("Failed to fetch products");
       const products: ProductWithDetails[] = await res.json();
       

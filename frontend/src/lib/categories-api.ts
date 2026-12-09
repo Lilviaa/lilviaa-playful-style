@@ -19,13 +19,13 @@ export interface Category {
 }
 
 export const getCategories = async (): Promise<Category[]> => {
-  const res = await apiFetch("/categories/");
+  const res = await apiFetch("/categories");
   if (!res.ok) throw new Error("Failed to fetch categories");
   return res.json();
 };
 
 export const createCategory = async (data: any): Promise<Category> => {
-  const res = await apiFetch("/categories/", {
+  const res = await apiFetch("/categories", {
     method: "POST",
     body: JSON.stringify(data)
   });

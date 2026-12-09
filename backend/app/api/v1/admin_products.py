@@ -47,8 +47,11 @@ def get_single_product(product_id: str, request: Request):
 def create_product(product: ProductCreate, request: Request):
     """Admin: Create a new product."""
     supabase = get_supabase()
+    product_data = product.model_dump(mode='json')
+    if not product_data.get("gender"):
+        product_data["gender"] = "unisex"
     try:
-        result = supabase.table("products").insert(product.model_dump(mode='json')).execute()
+        result = supabase.table("products").insert(product_data).execute()
         return result.data[0]
     except Exception as e:
         print(f"Product create error: {repr(e)}")
@@ -64,6 +67,8 @@ def update_product(product_id: str, updates: ProductUpdate, request: Request):
     update_data = {k: v for k, v in updates.model_dump(mode='json', exclude_unset=True).items()}
     if not update_data:
         raise AppError("No fields to update", status_code=400)
+    if "gender" in update_data and not update_data["gender"]:
+        update_data["gender"] = "unisex"
         
     try:
         result = supabase.table("products").update(update_data).eq("id", product_id).execute()

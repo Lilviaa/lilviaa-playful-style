@@ -14,7 +14,7 @@ export interface Product {
   category_id: string | null;
   category: string; // The joined category name for display
   category_slug?: string;
-  gender: string;
+  gender: string | null;
   tag: string | null;
   base_price: number;
   sale_price: number | null;
@@ -60,7 +60,7 @@ export function useProducts() {
   return useQuery({
     queryKey: ["admin-products"],
     queryFn: async (): Promise<ProductWithDetails[]> => {
-      const res = await apiFetch("/admin/products/");
+      const res = await apiFetch("/admin/products");
       if (!res.ok) throw new Error("Failed to fetch products");
       const data = await res.json();
       return data.map((p: any) => ({
@@ -191,7 +191,7 @@ export function useSaveProduct() {
         fabric: data.fabric,
         wash_care: data.wash_care,
         category_id: data.category_id,
-        gender: data.gender,
+        gender: data.gender || "unisex",
         tag: data.tag,
         base_price: data.base_price,
         sale_price: data.sale_price,
@@ -204,7 +204,7 @@ export function useSaveProduct() {
       let newlyCreated = false;
 
       if (isNew) {
-        const res = await apiFetch(`/admin/products/`, {
+        const res = await apiFetch(`/admin/products`, {
           method: "POST",
           body: JSON.stringify(productPayload)
         });

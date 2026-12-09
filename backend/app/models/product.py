@@ -1,6 +1,20 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from typing import Optional, List
 from datetime import datetime
+
+ALLOWED_GENDERS = {"boys", "girls", "unisex"}
+
+
+def _normalize_gender(value: Optional[str]) -> str:
+    """Default empty/null gender to 'unisex' and enforce allowed DB values."""
+    if value is None:
+        return "unisex"
+    normalized = str(value).strip().lower()
+    if not normalized:
+        return "unisex"
+    if normalized not in ALLOWED_GENDERS:
+        raise ValueError(f"gender must be one of {sorted(ALLOWED_GENDERS)}")
+    return normalized
 
 # ──────────────────────────────────────────
 # Product Images
@@ -71,7 +85,7 @@ class ProductBase(BaseModel):
     fabric: Optional[str] = None
     wash_care: Optional[str] = None
     category_id: Optional[str] = None
-    gender: str = "unisex"
+    gender: Optional[str] = None
     age_range: Optional[str] = None
     tag: Optional[str] = None
     base_price: float
@@ -81,7 +95,12 @@ class ProductBase(BaseModel):
     status: str = "draft"  # draft, published, archived
 
 class ProductCreate(ProductBase):
-    pass
+    gender: str = "unisex"
+
+    @field_validator("gender", mode="before")
+    @classmethod
+    def validate_gender(cls, v: Optional[str]) -> str:
+        return _normalize_gender(v)
 
 class ProductUpdate(BaseModel):
     name: Optional[str] = None
@@ -97,6 +116,11 @@ class ProductUpdate(BaseModel):
     sale_start: Optional[datetime] = None
     sale_end: Optional[datetime] = None
     status: Optional[str] = None
+
+    @field_validator("gender", mode="before")
+    @classmethod
+    def validate_gender(cls, v: Optional[str]) -> str:
+        return _normalize_gender(v)
 
 class ProductResponse(ProductBase):
     id: str

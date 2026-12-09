@@ -23,6 +23,7 @@ class CategoryUpdate(BaseModel):
 
 class CategoryResponse(CategoryBase):
     id: str
+    applicable_genders: Optional[list[str]] = ["boys", "girls", "unisex"]
     created_at: datetime
     updated_at: datetime
 

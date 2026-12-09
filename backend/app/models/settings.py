@@ -39,5 +39,13 @@ class CompanySettingsUpdate(CompanySettingsBase):
 
 class CompanySettingsResponse(CompanySettingsBase):
     id: str
+    enable_gst: Optional[bool] = False
+    gst_percentage: Optional[float] = 0.0
+    home_state: Optional[str] = "Tamil Nadu"
+    shipping_charge_home: Optional[float] = 0.0
+    shipping_charge_other: Optional[float] = 0.0
+    enable_free_shipping: Optional[bool] = False
+    free_shipping_above: Optional[float] = 0.0
+    is_maintenance_mode: Optional[bool] = False
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
