@@ -1,9 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { formatINR, useCart } from "@/lib/cart";
 import { useCompanySettings } from "@/lib/admin/settings-api";
 import { getOptimizedImageUrl } from "@/lib/utils";
+import { useFreebieEligibility } from "@/lib/freebies";
+import { FreebieCartBanner, FreebieCartItem } from "@/components/freebies";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
@@ -19,6 +23,10 @@ export const Route = createFileRoute("/cart")({
 function CartPage() {
   const { items, setQty, remove, subtotal, clear } = useCart();
   const { data: settings, isLoading: isSettingsLoading } = useCompanySettings();
+  const [freebieModalOpen, setFreebieModalOpen] = useState(false);
+
+  const freebieEligibility = useFreebieEligibility({ notifyOnAutoRemove: true });
+  const claimedGift = freebieEligibility.status === "claimed" ? freebieEligibility.selectedGift : null;
 
   const taxableAmount = subtotal; // Discount not applied on cart page yet
   
@@ -63,8 +71,31 @@ function CartPage() {
       <p className="mt-2 text-muted-foreground">{items.length} lovely items</p>
 
       <div className="mt-8 grid w-full gap-8 lg:grid-cols-[1.6fr_1fr]">
-        <ul className="w-full space-y-4">
-          {items.map((it) => (
+        <div className="w-full space-y-4">
+          <FreebieCartBanner
+            eligibility={freebieEligibility}
+            freebiesCategoryId={freebieEligibility.freebiesCategory?.id}
+            modalOpen={freebieModalOpen}
+            onModalOpenChange={setFreebieModalOpen}
+            onSelectGift={(gift) => freebieEligibility.selectGift(gift)}
+          />
+
+          <ul className="w-full space-y-4" data-freebie-cart-anchor>
+            <AnimatePresence initial={false}>
+              {claimedGift && (
+                <FreebieCartItem
+                  key={`freebie-${claimedGift.variantId}`}
+                  gift={claimedGift}
+                  onChangeGift={() => setFreebieModalOpen(true)}
+                  onRemoveGift={() => {
+                    freebieEligibility.removeGift();
+                    toast("Free gift removed");
+                  }}
+                />
+              )}
+            </AnimatePresence>
+
+            {items.map((it) => (
             <li
               key={it.slug + it.size}
               className="flex w-full gap-4 rounded-3xl bg-card p-4 shadow-cute"
@@ -137,13 +168,15 @@ function CartPage() {
           <button
             onClick={() => {
               clear();
+              freebieEligibility.clearGift();
               toast("Cart cleared");
             }}
             className="text-xs font-semibold text-muted-foreground hover:text-primary"
           >
             Clear cart
           </button>
-        </ul>
+          </ul>
+        </div>
 
         <aside className="h-max w-full rounded-3xl bg-card p-6 shadow-cute">
           <h2 className="font-display text-2xl text-cocoa">Order summary</h2>
@@ -152,6 +185,12 @@ function CartPage() {
               <dt className="text-muted-foreground">Subtotal</dt>
               <dd className="font-semibold text-cocoa">{formatINR(subtotal)}</dd>
             </div>
+            {claimedGift && (
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Free gift</dt>
+                <dd className="font-bold text-emerald-700">FREE</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Shipping</dt>
               <dd className="font-semibold text-cocoa">

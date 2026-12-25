@@ -9,6 +9,12 @@ import { ProductCard } from "@/components/product-card";
 import type { Product } from "@/lib/products";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { getOptimizedImageUrl } from "@/lib/utils";
+import {
+  filterOutFreebiesCategories,
+  filterOutFreebiesProducts,
+  findFreebiesCategory,
+  isFreebiesCategory,
+} from "@/lib/freebies";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -39,10 +45,20 @@ function HomePage() {
   const { data: heroSlides = [], isLoading: isLoadingSlides } = useHeroSlides();
   const { data: featuredSection } = useCmsSection("featured_products_section");
 
-  // Merge CMS featured with actual product data
-  const featured = cmsFeaturedProducts.length > 0
-    ? cmsFeaturedProducts.map((fp: any) => allProducts.find((p: any) => p.id === fp.product_id)).filter(Boolean) as Product[]
-    : dbFeatured;
+  // Merge CMS featured with actual product data (excluding Freebies)
+  const freebiesCategory = findFreebiesCategory(dbCategories);
+  const visibleCategories = filterOutFreebiesCategories(dbCategories, freebiesCategory?.id);
+  const visibleCmsCategoryTiles = cmsCategoryTiles.filter((tile: any) => {
+    const linkSlug = typeof tile.link === "string" ? tile.link.split("category=")[1]?.split("&")[0] : undefined;
+    return !isFreebiesCategory({ slug: linkSlug, name: tile.label }, freebiesCategory?.id);
+  });
+  const storefrontAllProducts = filterOutFreebiesProducts(allProducts, freebiesCategory?.id);
+  const featured = filterOutFreebiesProducts(
+    cmsFeaturedProducts.length > 0
+      ? cmsFeaturedProducts.map((fp: any) => storefrontAllProducts.find((p: any) => p.id === fp.product_id)).filter(Boolean) as Product[]
+      : dbFeatured,
+    freebiesCategory?.id,
+  );
 
   // Check event poster dates
   const isEventBannerActive = () => {
@@ -283,11 +299,11 @@ function HomePage() {
           </Link>
         </div>
         <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {(cmsCategoryTiles.length > 0 ? cmsCategoryTiles : dbCategories.slice(0, 4)).map((c: any, i: number) => {
+          {(visibleCmsCategoryTiles.length > 0 ? visibleCmsCategoryTiles : visibleCategories.slice(0, 4)).map((c: any, i: number) => {
             const isCms = 'label' in c;
             const name = isCms ? c.label : c.name;
             const link = isCms ? c.link : `/shop?category=${c.slug}`;
-            const imageUrl = isCms ? c.image_url : (allProducts.find((prod) => prod.category === c.slug && prod.image)?.image || "/fallback-image.svg");
+            const imageUrl = isCms ? c.image_url : (storefrontAllProducts.find((prod) => prod.category === c.slug && prod.image)?.image || "/fallback-image.svg");
             const slugOrId = isCms ? c.id : c.slug;
 
             return (

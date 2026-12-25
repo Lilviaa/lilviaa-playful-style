@@ -37,6 +37,7 @@ import { Route as AccountSettingsRouteImport } from './routes/account.settings'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminBannersRouteImport } from './routes/admin.banners'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
+import { Route as AdminFreebiesRouteImport } from './routes/admin.freebies'
 import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminReviewsRouteImport } from './routes/admin.reviews'
@@ -193,6 +194,11 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminFreebiesRoute = AdminFreebiesRouteImport.update({
+  id: '/freebies',
+  path: '/freebies',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInventoryRoute = AdminInventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
@@ -297,6 +303,7 @@ export interface FileRoutesByFullPath {
   '/account/settings': typeof AccountSettingsRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/freebies': typeof AdminFreebiesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/reviews': typeof AdminReviewsRoute
@@ -340,6 +347,7 @@ export interface FileRoutesByTo {
   '/account/settings': typeof AccountSettingsRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/freebies': typeof AdminFreebiesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/reviews': typeof AdminReviewsRoute
@@ -386,6 +394,7 @@ export interface FileRoutesById {
   '/account/settings': typeof AccountSettingsRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/freebies': typeof AdminFreebiesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/reviews': typeof AdminReviewsRoute
@@ -433,6 +442,7 @@ export interface FileRouteTypes {
     | '/account/settings'
     | '/admin/banners'
     | '/admin/dashboard'
+    | '/admin/freebies'
     | '/admin/inventory'
     | '/admin/orders'
     | '/admin/reviews'
@@ -476,6 +486,7 @@ export interface FileRouteTypes {
     | '/account/settings'
     | '/admin/banners'
     | '/admin/dashboard'
+    | '/admin/freebies'
     | '/admin/inventory'
     | '/admin/orders'
     | '/admin/reviews'
@@ -521,6 +532,7 @@ export interface FileRouteTypes {
     | '/account/settings'
     | '/admin/banners'
     | '/admin/dashboard'
+    | '/admin/freebies'
     | '/admin/inventory'
     | '/admin/orders'
     | '/admin/reviews'
@@ -765,6 +777,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/freebies': {
+      id: '/admin/freebies'
+      path: '/freebies'
+      fullPath: '/admin/freebies'
+      preLoaderRoute: typeof AdminFreebiesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/inventory': {
       id: '/admin/inventory'
       path: '/inventory'
@@ -891,6 +910,7 @@ const AccountRouteWithChildren =
 interface AdminRouteChildren {
   AdminBannersRoute: typeof AdminBannersRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminFreebiesRoute: typeof AdminFreebiesRoute
   AdminInventoryRoute: typeof AdminInventoryRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
@@ -909,6 +929,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminBannersRoute: AdminBannersRoute,
   AdminDashboardRoute: AdminDashboardRoute,
+  AdminFreebiesRoute: AdminFreebiesRoute,
   AdminInventoryRoute: AdminInventoryRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminReviewsRoute: AdminReviewsRoute,

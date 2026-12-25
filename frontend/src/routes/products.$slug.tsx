@@ -1,9 +1,10 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Heart, Minus, Plus, ShieldCheck, Truck, Ruler, Banknote } from "lucide-react";
+import { Heart, Minus, Plus, ShieldCheck, Truck, Ruler, Banknote, Gift, ArrowRight } from "lucide-react";
 import type { Product } from "@/lib/products";
 import { fetchProduct, useProducts } from "@/lib/products-api";
+import { filterOutFreebiesProducts, isFreebiesProduct } from "@/lib/freebies";
 import { formatINR, useCart } from "@/lib/cart";
 import { useWishlist } from "@/lib/wishlist";
 import { useAuth } from "@/lib/auth";
@@ -75,22 +76,64 @@ export const Route = createFileRoute("/products/$slug")({
 
 function ProductPage() {
   const { product, error } = Route.useLoaderData() as { product: Product; error?: string };
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { items, add, setQty: setCartQty, remove: removeFromCart } = useCart();
-  const { add: addToWishlist, remove: removeFromWishlist, has: inWishlistCheck } = useWishlist();
 
-  if (error) {
+  if (error || !product) {
     return (
       <div className="mx-auto max-w-lg px-6 py-24 text-center">
         <h1 className="font-display text-3xl text-cocoa">Debug Error</h1>
-        <p className="mt-2 text-red-500 font-mono">{error}</p>
+        <p className="mt-2 text-red-500 font-mono">{error || "Product not found"}</p>
         <Link to="/shop" className="mt-6 inline-block rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground">
           Back to shop
         </Link>
       </div>
     );
   }
+
+  // Prevent direct customer purchase of Freebies reward products
+  if (isFreebiesProduct(product)) {
+    return <FreebieExclusiveProductView product={product} />;
+  }
+
+  return <ProductDetailContent product={product} />;
+}
+
+function FreebieExclusiveProductView({ product }: { product: Product }) {
+  return (
+    <div className="mx-auto max-w-lg px-6 py-20 text-center">
+      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blush/50 via-butter/40 to-mint/50 text-primary shadow-cute">
+        <Gift className="h-9 w-9" />
+      </div>
+      <span className="mt-5 inline-flex items-center rounded-full bg-mint/60 px-3 py-1 text-xs font-bold uppercase tracking-wider text-cocoa">
+        Free Gift Exclusive
+      </span>
+      <h1 className="mt-4 font-display text-3xl text-cocoa md:text-4xl">{product.name}</h1>
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+        This item is reserved exclusively for our <strong className="text-cocoa">Buy 2, Get 1 Free</strong> reward
+        collection and cannot be purchased directly. Add 2 eligible items to your cart to choose it for free!
+      </p>
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Link
+          to="/shop"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-pop transition-transform hover:-translate-y-0.5"
+        >
+          Browse Eligible Items <ArrowRight className="h-4 w-4" />
+        </Link>
+        <Link
+          to="/cart"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card px-6 py-3 text-sm font-bold text-cocoa shadow-cute hover:bg-sand/60"
+        >
+          Go to Cart
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function ProductDetailContent({ product }: { product: Product }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { items, add, setQty: setCartQty, remove: removeFromCart } = useCart();
+  const { add: addToWishlist, remove: removeFromWishlist, has: inWishlistCheck } = useWishlist();
 
   const [activeImg, setActiveImg] = useState(product.image);
   const [size, setSize] = useState(product.sizes[2] ?? product.sizes[0]);
@@ -117,7 +160,9 @@ function ProductPage() {
   const displaySku = activeVariant?.sku || product.sku;
   
   const { data: allProducts = [] } = useProducts();
-  const related = allProducts.filter((p) => p.slug !== product.slug).slice(0, 4);
+  const related = filterOutFreebiesProducts(allProducts)
+    .filter((p) => p.slug !== product.slug)
+    .slice(0, 4);
 
   const inWishlist = inWishlistCheck(product.slug);
 

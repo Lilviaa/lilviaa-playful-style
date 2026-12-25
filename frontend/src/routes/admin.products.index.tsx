@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useProducts } from "@/lib/admin/products-api";
 import { useCategories } from "@/lib/categories-api";
@@ -20,16 +20,28 @@ import {
 import { Filter } from "lucide-react";
 
 export const Route = createFileRoute("/admin/products/")({
+  validateSearch: (search: Record<string, unknown>): { category?: string } => ({
+    category: typeof search.category === "string" ? search.category : undefined,
+  }),
   component: AdminProductsPage,
 });
 
 function AdminProductsPage() {
+  const { category: initialCategory } = Route.useSearch();
   const { data: products, isLoading } = useProducts();
   const { data: dbCategories = [] } = useCategories();
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState(
+    initialCategory ? initialCategory.toLowerCase() : "all",
+  );
   const [statusFilter, setStatusFilter] = useState("all");
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (initialCategory) {
+      setCategoryFilter(initialCategory.toLowerCase());
+    }
+  }, [initialCategory]);
 
   const filteredProducts =
     products?.filter((p, index) => {
@@ -38,8 +50,11 @@ function AdminProductsPage() {
       const matchesSearch =
         p.name.toLowerCase().includes(searchLower) || snoString.includes(searchLower);
 
+      const filterToken = categoryFilter.toLowerCase();
       const matchesCategory =
-        categoryFilter === "all" || p.category.toLowerCase() === categoryFilter.toLowerCase();
+        filterToken === "all" ||
+        p.category.toLowerCase() === filterToken ||
+        (p.category_slug?.toLowerCase() ?? "") === filterToken;
       
       const matchesStatus = 
         statusFilter === "all" 
