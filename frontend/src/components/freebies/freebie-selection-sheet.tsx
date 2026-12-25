@@ -27,6 +27,7 @@ import {
   type SelectedFreebie,
 } from "@/lib/freebies";
 import { FreebieQuickView } from "./freebie-quick-view";
+import { FreebieMobileSizePanel } from "./freebie-mobile-size-panel";
 
 interface FreebieSelectionSheetProps {
   open: boolean;
@@ -225,15 +226,17 @@ export function FreebieSelectionSheet({
                   FREE
                 </span>
 
-                {/* View icon */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenQuickView(product)}
-                  aria-label={`View details for ${product.name}`}
-                  className="absolute right-2 top-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-card/90 text-cocoa shadow-sm backdrop-blur-sm transition-transform hover:scale-105"
-                >
-                  <Eye className="h-4 w-4" />
-                </button>
+                {/* View icon (desktop only — removed on mobile per Phase 21) */}
+                {!isMobile && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenQuickView(product)}
+                    aria-label={`View details for ${product.name}`}
+                    className="absolute right-2 top-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-card/90 text-cocoa shadow-sm backdrop-blur-sm transition-transform hover:scale-105"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </button>
+                )}
 
                 {/* Animated checkmark for selected/claimed items */}
                 {claimedCount > 0 && (
@@ -313,17 +316,30 @@ export function FreebieSelectionSheet({
   const innerContent = (
     <AnimatePresence mode="wait" initial={false}>
       {quickViewProduct ? (
-        <FreebieQuickView
-          key={`qv-${quickViewProduct.id}`}
-          product={quickViewProduct}
-          selectedGifts={selectedGifts}
-          replacingGift={replacingGift}
-          remainingFreebies={remainingFreebies}
-          allowDuplicateFreebies={allowDuplicateFreebies}
-          isDesktop={!isMobile}
-          onBack={handleBackToGrid}
-          onConfirm={onConfirmGift}
-        />
+        isMobile ? (
+          <FreebieMobileSizePanel
+            key={`msize-${quickViewProduct.id}`}
+            product={quickViewProduct}
+            selectedGifts={selectedGifts}
+            replacingGift={replacingGift}
+            remainingFreebies={remainingFreebies}
+            allowDuplicateFreebies={allowDuplicateFreebies}
+            onCancel={handleBackToGrid}
+            onConfirm={onConfirmGift}
+          />
+        ) : (
+          <FreebieQuickView
+            key={`qv-${quickViewProduct.id}`}
+            product={quickViewProduct}
+            selectedGifts={selectedGifts}
+            replacingGift={replacingGift}
+            remainingFreebies={remainingFreebies}
+            allowDuplicateFreebies={allowDuplicateFreebies}
+            isDesktop
+            onBack={handleBackToGrid}
+            onConfirm={onConfirmGift}
+          />
+        )
       ) : (
         <motion.div
           key="gift-grid"
@@ -344,7 +360,12 @@ export function FreebieSelectionSheet({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="flex h-[88dvh] max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border-border bg-cream px-4 pb-[env(safe-area-inset-bottom)]">
+        <DrawerContent
+          className={cn(
+            "flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border-border bg-cream px-4 pb-[env(safe-area-inset-bottom)]",
+            quickViewProduct ? "h-auto" : "h-[88dvh]",
+          )}
+        >
           {/* Sticky header */}
           <DrawerHeader className="shrink-0 border-b border-border/60 px-0 pt-2.5 pb-3 text-left">
             <div className="flex items-center justify-between gap-3">
@@ -367,10 +388,12 @@ export function FreebieSelectionSheet({
             </div>
           </DrawerHeader>
 
-          {/* Scrollable body */}
+          {/* Scrollable grid body OR auto-sized compact size panel */}
           <div
             data-vaul-no-drag
-            className="min-h-0 flex-1 overflow-hidden pt-3"
+            className={cn(
+              quickViewProduct ? "shrink-0 pt-2" : "min-h-0 flex-1 overflow-hidden pt-3",
+            )}
           >
             {innerContent}
           </div>
