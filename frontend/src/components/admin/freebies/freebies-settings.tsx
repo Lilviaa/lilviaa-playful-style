@@ -169,6 +169,9 @@ export function FreebiesSettings({
               disabled
               className="h-11 rounded-xl border-border/70 bg-sand/50 font-bold text-cocoa opacity-100"
             />
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              Applies to every qualifying pair ({FREEBIES_REQUIRED_QUANTITY} eligible items).
+            </p>
           </div>
         </div>
 

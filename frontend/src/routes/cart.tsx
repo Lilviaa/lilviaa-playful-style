@@ -1,13 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { AnimatePresence } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { formatINR, useCart } from "@/lib/cart";
 import { useCompanySettings } from "@/lib/admin/settings-api";
 import { getOptimizedImageUrl } from "@/lib/utils";
 import { useFreebieEligibility } from "@/lib/freebies";
-import { FreebieCartBanner, FreebieCartItem } from "@/components/freebies";
+import { FreebieCartBanner } from "@/components/freebies";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
@@ -23,13 +21,12 @@ export const Route = createFileRoute("/cart")({
 function CartPage() {
   const { items, setQty, remove, subtotal, clear } = useCart();
   const { data: settings, isLoading: isSettingsLoading } = useCompanySettings();
-  const [freebieModalOpen, setFreebieModalOpen] = useState(false);
 
   const freebieEligibility = useFreebieEligibility({ notifyOnAutoRemove: true });
-  const claimedGift = freebieEligibility.status === "claimed" ? freebieEligibility.selectedGift : null;
+  const claimedGiftsCount = freebieEligibility.selectedFreebiesQuantity;
 
   const taxableAmount = subtotal; // Discount not applied on cart page yet
-  
+
   let shipping = 0;
   if (settings) {
     if (settings.enable_free_shipping && subtotal >= (settings.free_shipping_above || 0)) {
@@ -71,111 +68,102 @@ function CartPage() {
       <p className="mt-2 text-muted-foreground">{items.length} lovely items</p>
 
       <div className="mt-8 grid w-full gap-8 lg:grid-cols-[1.6fr_1fr]">
-        <div className="w-full space-y-4">
-          <FreebieCartBanner
-            eligibility={freebieEligibility}
-            freebiesCategoryId={freebieEligibility.freebiesCategory?.id}
-            modalOpen={freebieModalOpen}
-            onModalOpenChange={setFreebieModalOpen}
-            onSelectGift={(gift) => freebieEligibility.selectGift(gift)}
-          />
-
-          <ul className="w-full space-y-4" data-freebie-cart-anchor>
-            <AnimatePresence initial={false}>
-              {claimedGift && (
-                <FreebieCartItem
-                  key={`freebie-${claimedGift.variantId}`}
-                  gift={claimedGift}
-                  onChangeGift={() => setFreebieModalOpen(true)}
-                  onRemoveGift={() => {
-                    freebieEligibility.removeGift();
-                    toast("Free gift removed");
+        <div className="w-full min-w-0 space-y-4">
+          <ul className="w-full space-y-4">
+            {items.map((it) => (
+              <li
+                key={it.slug + it.size}
+                className="flex w-full gap-4 rounded-3xl bg-card p-4 shadow-cute"
+              >
+                <img
+                  src={it.image ? getOptimizedImageUrl(it.image, 200, 75) : "/fallback-image.jpg"}
+                  alt={it.name}
+                  className="h-28 w-28 shrink-0 rounded-2xl object-cover"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (it.image && img.src !== it.image) {
+                      img.src = it.image;
+                    }
                   }}
                 />
-              )}
-            </AnimatePresence>
-
-            {items.map((it) => (
-            <li
-              key={it.slug + it.size}
-              className="flex w-full gap-4 rounded-3xl bg-card p-4 shadow-cute"
-            >
-              <img
-                src={it.image ? getOptimizedImageUrl(it.image, 200, 75) : "/fallback-image.jpg"}
-                alt={it.name}
-                className="h-28 w-28 shrink-0 rounded-2xl object-cover"
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  if (it.image && img.src !== it.image) {
-                    img.src = it.image;
-                  }
-                }}
-              />
-              <div className="flex flex-1 flex-col">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <Link
-                      to="/products/$slug"
-                      params={{ slug: it.slug }}
-                      className="font-display text-lg text-cocoa hover:text-primary"
-                    >
-                      {it.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">Size {it.size}</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      remove(it.slug, it.size, it.variant_id);
-                      toast.success("Removed from cart");
-                    }}
-                    className="flex items-center gap-1.5 text-xs font-bold text-red-500 hover:text-red-600 transition-colors"
-                    aria-label="Remove"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="mt-auto flex items-center justify-between">
-                  <div className="flex items-center rounded-full bg-sand">
-                    <button
-                      onClick={() => setQty(it.slug, it.size, it.qty - 1, it.variant_id)}
-                      className="p-2 text-cocoa"
-                    >
-                      <Minus className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="w-7 text-center text-sm font-bold text-cocoa">
-                      {it.qty}
-                    </span>
+                <div className="flex flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <Link
+                        to="/products/$slug"
+                        params={{ slug: it.slug }}
+                        className="font-display text-lg text-cocoa hover:text-primary"
+                      >
+                        {it.name}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">Size {it.size}</p>
+                    </div>
                     <button
                       onClick={() => {
-                        if (it.qty < it.max_qty) {
-                          setQty(it.slug, it.size, it.qty + 1, it.variant_id);
-                        } else {
-                          toast.error(`Only ${it.max_qty} items available in stock`);
-                        }
+                        remove(it.slug, it.size, it.variant_id);
+                        toast.success("Removed from cart");
                       }}
-                      className="p-2 text-cocoa"
+                      className="flex items-center gap-1.5 text-xs font-bold text-red-500 hover:text-red-600 transition-colors"
+                      aria-label="Remove"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <span className="font-bold text-cocoa">
-                    {formatINR(it.price * it.qty)}
-                  </span>
+                  <div className="mt-auto flex items-center justify-between">
+                    <div className="flex items-center rounded-full bg-sand">
+                      <button
+                        onClick={() => setQty(it.slug, it.size, it.qty - 1, it.variant_id)}
+                        className="p-2 text-cocoa"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-7 text-center text-sm font-bold text-cocoa">
+                        {it.qty}
+                      </span>
+                      <button
+                        onClick={() => {
+                          if (it.qty < it.max_qty) {
+                            setQty(it.slug, it.size, it.qty + 1, it.variant_id);
+                          } else {
+                            toast.error(`Only ${it.max_qty} items available in stock`);
+                          }
+                        }}
+                        className="p-2 text-cocoa"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <span className="font-bold text-cocoa">
+                      {formatINR(it.price * it.qty)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            ))}
+          </ul>
+
+          {/* Inline Freebies section placed below regular paid items and before Clear cart */}
+          <FreebieCartBanner
+            eligibility={freebieEligibility}
+            rewardProducts={freebieEligibility.rewardProducts}
+            isRewardProductsLoading={freebieEligibility.isRewardProductsLoading}
+            isRewardProductsError={freebieEligibility.isRewardProductsError}
+            onRetryRewardProducts={() => freebieEligibility.refetchRewardProducts()}
+            onAddGift={freebieEligibility.addGift}
+            onReplaceGift={freebieEligibility.replaceGift}
+            onRemoveGift={freebieEligibility.removeGift}
+          />
+
           <button
             onClick={() => {
               clear();
-              freebieEligibility.clearGift();
+              freebieEligibility.clearGifts();
               toast("Cart cleared");
             }}
             className="text-xs font-semibold text-muted-foreground hover:text-primary"
           >
             Clear cart
           </button>
-          </ul>
         </div>
 
         <aside className="h-max w-full rounded-3xl bg-card p-6 shadow-cute">
@@ -185,16 +173,20 @@ function CartPage() {
               <dt className="text-muted-foreground">Subtotal</dt>
               <dd className="font-semibold text-cocoa">{formatINR(subtotal)}</dd>
             </div>
-            {claimedGift && (
+            {claimedGiftsCount > 0 && (
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">Free gift</dt>
+                <dt className="text-muted-foreground">
+                  {claimedGiftsCount === 1
+                    ? "Free gift"
+                    : `Free gifts (${claimedGiftsCount})`}
+                </dt>
                 <dd className="font-bold text-emerald-700">FREE</dd>
               </div>
             )}
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Shipping</dt>
               <dd className="font-semibold text-cocoa">
-                {isSettingsLoading ? "..." : (shipping === 0 ? "Free" : formatINR(shipping))}
+                {isSettingsLoading ? "..." : shipping === 0 ? "Free" : formatINR(shipping)}
               </dd>
             </div>
             {settings?.enable_gst && (
@@ -206,12 +198,17 @@ function CartPage() {
               </div>
             )}
           </dl>
-          {settings?.enable_free_shipping && subtotal >= (settings.free_shipping_above || 3000) * 0.8 && subtotal < (settings.free_shipping_above || 3000) && (
-            <p className="mt-3 rounded-xl bg-butter px-3 py-2 text-xs font-semibold text-cocoa flex items-center justify-between">
-              <span>Add {formatINR((settings.free_shipping_above || 3000) - subtotal)} more for free shipping</span>
-              <Truck className="h-4 w-4" />
-            </p>
-          )}
+          {settings?.enable_free_shipping &&
+            subtotal >= (settings.free_shipping_above || 3000) * 0.8 &&
+            subtotal < (settings.free_shipping_above || 3000) && (
+              <p className="mt-3 rounded-xl bg-butter px-3 py-2 text-xs font-semibold text-cocoa flex items-center justify-between">
+                <span>
+                  Add {formatINR((settings.free_shipping_above || 3000) - subtotal)} more for free
+                  shipping
+                </span>
+                <Truck className="h-4 w-4" />
+              </p>
+            )}
           <div className="mt-4 border-t border-border pt-4 flex justify-between text-lg font-bold text-cocoa">
             <span>Total</span>
             <span>{isSettingsLoading ? "..." : formatINR(total)}</span>

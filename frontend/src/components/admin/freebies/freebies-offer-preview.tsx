@@ -54,7 +54,24 @@ export function FreebiesOfferPreview({
             </span>{" "}
             and choose {FREEBIES_REWARD_QUANTITY} free product from{" "}
             <span className="font-semibold text-cocoa">{DEFAULT_FREEBIES_CATEGORY_NAME}</span>.
+            Every additional {FREEBIES_REQUIRED_QUANTITY} eligible products unlock another free
+            gift.
           </p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              { buy: 2, get: 1 },
+              { buy: 4, get: 2 },
+              { buy: 6, get: 3 },
+            ].map((tier) => (
+              <span
+                key={tier.buy}
+                className="inline-flex items-center rounded-full border border-border/70 bg-card/90 px-3 py-1 text-xs font-bold text-cocoa shadow-sm"
+              >
+                Buy {tier.buy} → Get {tier.get} Free
+              </span>
+            ))}
+          </div>
         </div>
 
         {/* Mini storefront card mockup */}
@@ -75,7 +92,7 @@ export function FreebiesOfferPreview({
                 You're one step away from a free gift!
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Add 1 more product from {displayCategory} to choose a free gift.
+                Add 1 more {displayCategory} to unlock your free gift.
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-butter/80 px-2.5 py-0.5 text-xs font-bold text-cocoa">

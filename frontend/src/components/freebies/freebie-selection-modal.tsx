@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { Product } from "@/lib/products";
-import type { FreebieSelectedGift } from "@/lib/freebies";
+import type { AddFreebieGiftInput, SelectedFreebie } from "@/lib/freebies";
 import { FreebieProductCard } from "./freebie-product-card";
 
 interface FreebieSelectionModalProps {
@@ -28,10 +28,21 @@ interface FreebieSelectionModalProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
-  currentSelection: FreebieSelectedGift | null;
-  onConfirmGift: (gift: FreebieSelectedGift, thumbnailRect: DOMRect | null) => Promise<void> | void;
+  selectedGifts: SelectedFreebie[];
+  replacingGift?: SelectedFreebie | null;
+  remainingFreebies: number;
+  allowDuplicateFreebies?: boolean;
+  onConfirmGift: (
+    gift: AddFreebieGiftInput,
+    variantStock: number,
+    thumbnailRect: DOMRect | null,
+  ) => Promise<void> | void;
 }
 
+/**
+ * Reusable modal/bottom-sheet wrapper for selecting Freebies (kept alongside the
+ * inline cart selector for optional "View All" or modal-driven selection flows).
+ */
 export function FreebieSelectionModal({
   open,
   onOpenChange,
@@ -39,16 +50,23 @@ export function FreebieSelectionModal({
   isLoading,
   isError,
   onRetry,
-  currentSelection,
+  selectedGifts,
+  replacingGift = null,
+  remainingFreebies,
+  allowDuplicateFreebies = true,
   onConfirmGift,
 }: FreebieSelectionModalProps) {
   const isMobile = useIsMobile();
   const [confirmingSlug, setConfirmingSlug] = useState<string | null>(null);
 
-  const handleSelect = async (gift: FreebieSelectedGift, rect: DOMRect | null) => {
+  const handleSelect = async (
+    gift: AddFreebieGiftInput,
+    variantStock: number,
+    rect: DOMRect | null,
+  ) => {
     setConfirmingSlug(gift.slug);
     try {
-      await onConfirmGift(gift, rect);
+      await onConfirmGift(gift, variantStock, rect);
     } finally {
       setConfirmingSlug(null);
     }
@@ -60,15 +78,10 @@ export function FreebieSelectionModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="space-y-3 rounded-2xl border border-border/60 p-3">
-              <Skeleton className="aspect-[4/4.5] w-full rounded-xl" />
+              <Skeleton className="aspect-[4/4.2] w-full rounded-xl" />
               <Skeleton className="h-4 w-3/4 rounded-md" />
               <Skeleton className="h-3 w-1/3 rounded-md" />
-              <div className="flex gap-1.5 pt-1">
-                <Skeleton className="h-7 w-12 rounded-full" />
-                <Skeleton className="h-7 w-12 rounded-full" />
-                <Skeleton className="h-7 w-12 rounded-full" />
-              </div>
-              <Skeleton className="h-10 w-full rounded-full" />
+              <Skeleton className="h-9 w-full rounded-full" />
             </div>
           ))}
         </div>
@@ -98,9 +111,6 @@ export function FreebieSelectionModal({
           <h3 className="mt-4 font-display text-lg text-cocoa">
             Free gifts are currently unavailable.
           </h3>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Please check back shortly. You can continue shopping or proceed to checkout anytime.
-          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -108,7 +118,10 @@ export function FreebieSelectionModal({
             <FreebieProductCard
               key={product.id || product.slug}
               product={product}
-              currentSelection={currentSelection}
+              selectedGifts={selectedGifts}
+              replacingGift={replacingGift}
+              remainingFreebies={remainingFreebies}
+              allowDuplicateFreebies={allowDuplicateFreebies}
               isConfirming={confirmingSlug === product.slug}
               onSelectGift={handleSelect}
             />
@@ -129,10 +142,10 @@ export function FreebieSelectionModal({
               </div>
               <div>
                 <DrawerTitle className="font-display text-xl font-semibold text-cocoa">
-                  Choose Your Free Gift
+                  Choose Your Free Gifts
                 </DrawerTitle>
                 <DrawerDescription className="text-xs text-muted-foreground">
-                  Select any one product below for free.
+                  Select your favourite products and sizes for free.
                 </DrawerDescription>
               </div>
             </div>
@@ -153,10 +166,10 @@ export function FreebieSelectionModal({
             </div>
             <div>
               <DialogTitle className="font-display text-2xl font-semibold text-cocoa">
-                Choose Your Free Gift
+                Choose Your Free Gifts
               </DialogTitle>
               <DialogDescription className="mt-0.5 text-sm text-muted-foreground">
-                Select any one product below for free.
+                Select your favourite products and sizes for free.
               </DialogDescription>
             </div>
           </div>

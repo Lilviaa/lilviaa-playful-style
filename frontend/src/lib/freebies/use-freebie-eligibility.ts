@@ -2,20 +2,19 @@ import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cart";
 import { useCategories, useProducts } from "@/lib/products-api";
-import { calculateFreebieEligibility } from "./freebies-eligibility";
+import { calculateFreebieEligibility, pruneExcessFreebies } from "./freebies-eligibility";
 import { findFreebiesCategory, normalizeCategoryToken } from "./freebies-filter";
 import { IS_FREEBIES_MOCK_ENABLED } from "./freebies-service";
-import type { FreebiesSettings } from "./freebies-types";
+import type { FreebiesSettings, SelectedFreebie } from "./freebies-types";
 import { useFreebieSelection } from "./use-freebie-selection";
 import { useFreebiesRewardProducts, useFreebiesSettings } from "./use-freebies-settings";
 
-const REMOVED_ELIGIBILITY_MESSAGE =
-  "Your free gift was removed because the offer requires 2 eligible products.";
+const UPDATED_GIFTS_MESSAGE = "Your free gifts have been updated based on your cart.";
 
 /**
- * Reactive cart eligibility hook for the Buy 2, Get 1 Free feature.
- * Automatically reconciles claimed gifts when cart items, offer settings,
- * or reward product stock change.
+ * Reactive cart eligibility hook for the dynamic Buy 2, Get 1 Free feature.
+ * Automatically preserves the earliest valid gifts and removes excess or
+ * out-of-stock gifts whenever cart quantities, offer settings, or stock change.
  */
 export function useFreebieEligibility(options?: { notifyOnAutoRemove?: boolean }) {
   const notifyOnAutoRemove = options?.notifyOnAutoRemove ?? true;
@@ -23,11 +22,12 @@ export function useFreebieEligibility(options?: { notifyOnAutoRemove?: boolean }
   const { data: settings, isLoading: isSettingsLoading } = useFreebiesSettings();
   const { data: categories = [], isLoading: isCategoriesLoading } = useCategories();
   const { data: catalogProducts = [], isLoading: isCatalogLoading } = useProducts();
-  const { selectedGift, selectGift, replaceGift, removeGift, clearGift } = useFreebieSelection();
+  const { selectedGifts, addGift, replaceGift, removeGift, setGifts, clearGifts } =
+    useFreebieSelection();
 
   const freebiesCategory = useMemo(() => findFreebiesCategory(categories), [categories]);
 
-  // Resolve eligible category name/slug dynamically from live categories when ID matches
+  // Resolve eligible category metadata dynamically from live categories when ID/slug matches
   const resolvedSettings = useMemo<FreebiesSettings | null>(() => {
     if (!settings) return null;
     if (!settings.enabled || !IS_FREEBIES_MOCK_ENABLED) {
@@ -49,108 +49,143 @@ export function useFreebieEligibility(options?: { notifyOnAutoRemove?: boolean }
     };
   }, [settings, categories, freebiesCategory]);
 
-  // Fetch reward products only when there is a saved gift to validate or the offer is active
-  const shouldFetchRewards = Boolean(selectedGift) && Boolean(resolvedSettings?.enabled);
-  const { data: rewardProducts = [] } = useFreebiesRewardProducts(
-    freebiesCategory?.id,
-    shouldFetchRewards,
-  );
-
-  // Track whether we had valid catalog data before auto-removing a gift
-  const canEvaluate =
-    !isSettingsLoading &&
-    !isCategoriesLoading &&
-    (!isCatalogLoading || cartItems.length === 0);
-
   const eligibility = useMemo(
     () =>
       calculateFreebieEligibility({
         cartItems,
         catalogProducts,
         settings: resolvedSettings,
-        selectedGift,
+        selectedGifts,
       }),
-    [cartItems, catalogProducts, resolvedSettings, selectedGift],
+    [cartItems, catalogProducts, resolvedSettings, selectedGifts],
   );
 
-  const lastRemovedKeyRef = useRef<string | null>(null);
+  // Fetch reward products automatically when eligible OR when saved gifts need stock validation
+  const shouldFetchRewards =
+    Boolean(resolvedSettings?.enabled) &&
+    (eligibility.allowedFreebies > 0 || selectedGifts.length > 0);
 
-  // Auto-clear selected gift when cart is emptied, offer is disabled, or eligibility drops below 2
+  const {
+    data: rewardProducts = [],
+    isLoading: isRewardProductsLoading,
+    isError: isRewardProductsError,
+    refetch: refetchRewardProducts,
+  } = useFreebiesRewardProducts(freebiesCategory?.id, shouldFetchRewards);
+
+  const canEvaluate =
+    !isSettingsLoading &&
+    !isCategoriesLoading &&
+    (!isCatalogLoading || cartItems.length === 0);
+
+  const lastNoticeSignatureRef = useRef<string | null>(null);
+
+  // Automatically reconcile excess gifts when cart quantity drops, cart clears, or offer disables
   useEffect(() => {
-    if (!selectedGift || !canEvaluate) return;
-
-    const removalKey = `${selectedGift.variantId}-${selectedGift.selectedAt}`;
+    if (selectedGifts.length === 0 || !canEvaluate) return;
 
     if (cartItems.length === 0) {
-      clearGift();
+      clearGifts();
       return;
     }
 
     if (!resolvedSettings?.enabled) {
-      clearGift();
-      if (notifyOnAutoRemove && lastRemovedKeyRef.current !== removalKey) {
-        lastRemovedKeyRef.current = removalKey;
-        toast.info("Your free gift was removed because the Freebies offer is currently disabled.");
+      const sig = `disabled-${selectedGifts.map((g) => g.id).join(",")}`;
+      clearGifts();
+      if (notifyOnAutoRemove && lastNoticeSignatureRef.current !== sig) {
+        lastNoticeSignatureRef.current = sig;
+        toast.info(UPDATED_GIFTS_MESSAGE);
       }
       return;
     }
 
-    if (eligibility.eligibleCount < eligibility.requiredQuantity) {
-      clearGift();
-      if (notifyOnAutoRemove && lastRemovedKeyRef.current !== removalKey) {
-        lastRemovedKeyRef.current = removalKey;
-        toast.info(REMOVED_ELIGIBILITY_MESSAGE);
+    const { retained, removed } = pruneExcessFreebies(selectedGifts, eligibility.allowedFreebies);
+    if (removed.length > 0) {
+      const sig = `pruned-${removed.map((g) => g.id).join(",")}-to-${eligibility.allowedFreebies}`;
+      setGifts(retained);
+      if (notifyOnAutoRemove && lastNoticeSignatureRef.current !== sig) {
+        lastNoticeSignatureRef.current = sig;
+        toast.info(UPDATED_GIFTS_MESSAGE);
       }
     }
   }, [
-    selectedGift,
+    selectedGifts,
     canEvaluate,
     cartItems.length,
     resolvedSettings?.enabled,
-    eligibility.eligibleCount,
-    eligibility.requiredQuantity,
-    clearGift,
+    eligibility.allowedFreebies,
+    setGifts,
+    clearGifts,
     notifyOnAutoRemove,
   ]);
 
-  // Validate saved gift variant stock when reward products are loaded
+  // Validate saved gifts against live published Freebies product stock (across repeated variants!)
   useEffect(() => {
-    if (!selectedGift || rewardProducts.length === 0) return;
+    if (selectedGifts.length === 0 || isRewardProductsLoading || isRewardProductsError) return;
+    if (rewardProducts.length === 0) return;
 
-    const matchedProduct = rewardProducts.find(
-      (p) => p.slug === selectedGift.slug || p.id === selectedGift.productId,
-    );
-    if (!matchedProduct) {
-      clearGift();
-      if (notifyOnAutoRemove) {
-        toast.info("Your previously selected free gift is no longer available. Please choose another.");
+    const usedStockByVariant = new Map<string, number>();
+    const valid: SelectedFreebie[] = [];
+    const invalid: SelectedFreebie[] = [];
+
+    // Preserve earliest valid gifts first
+    const ordered = [...selectedGifts].sort((a, b) => {
+      const ta = Date.parse(a.selectedAt) || 0;
+      const tb = Date.parse(b.selectedAt) || 0;
+      return ta - tb;
+    });
+
+    for (const gift of ordered) {
+      const product = rewardProducts.find(
+        (p) => p.slug === gift.slug || p.id === gift.productId,
+      );
+      if (!product) {
+        invalid.push(gift);
+        continue;
       }
-      return;
+
+      const variant = product.variants?.find(
+        (v) => v.id === gift.variantId || v.size === gift.size,
+      );
+      const totalStock = variant ? Math.max(0, variant.stock) : Math.max(0, product.stock ?? 0);
+      const used = usedStockByVariant.get(gift.variantId) ?? 0;
+
+      if (used + 1 <= totalStock) {
+        usedStockByVariant.set(gift.variantId, used + 1);
+        valid.push(gift);
+      } else {
+        invalid.push(gift);
+      }
     }
 
-    const matchedVariant = matchedProduct.variants?.find(
-      (v) => v.id === selectedGift.variantId || v.size === selectedGift.size,
-    );
-    const availableStock = matchedVariant ? matchedVariant.stock : (matchedProduct.stock ?? 0);
-
-    if (availableStock <= 0) {
-      clearGift();
-      if (notifyOnAutoRemove) {
-        toast.info(
-          `${selectedGift.name} (${selectedGift.size}) is now out of stock. Please choose another free gift.`,
-        );
+    if (invalid.length > 0) {
+      const sig = `stock-${invalid.map((g) => g.id).join(",")}`;
+      setGifts(valid);
+      if (notifyOnAutoRemove && lastNoticeSignatureRef.current !== sig) {
+        lastNoticeSignatureRef.current = sig;
+        toast.info(UPDATED_GIFTS_MESSAGE);
       }
     }
-  }, [selectedGift, rewardProducts, clearGift, notifyOnAutoRemove]);
+  }, [
+    selectedGifts,
+    rewardProducts,
+    isRewardProductsLoading,
+    isRewardProductsError,
+    setGifts,
+    notifyOnAutoRemove,
+  ]);
 
   return {
     ...eligibility,
     settings: resolvedSettings,
     freebiesCategory,
+    rewardProducts,
+    isRewardProductsLoading,
+    isRewardProductsError,
+    refetchRewardProducts,
     isLoading: isSettingsLoading || isCatalogLoading || isCategoriesLoading,
-    selectGift,
+    addGift,
     replaceGift,
     removeGift,
-    clearGift,
+    clearGifts,
   };
 }

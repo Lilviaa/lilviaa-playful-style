@@ -114,8 +114,11 @@ async function fetchFreebiesProductsFromApi(freebiesCategoryId?: string | null):
   if (!res.ok) {
     throw new Error("Failed to fetch freebies products");
   }
-  const data = (await res.json()) as Product[];
-  return filterOnlyFreebiesProducts(data, freebiesCategoryId);
+  const data = (await res.json()) as Array<Product & { status?: string }>;
+  // Only expose published, Freebies-category products to customers
+  return filterOnlyFreebiesProducts(data, freebiesCategoryId).filter(
+    (p) => !p.status || p.status === "published",
+  );
 }
 
 /**
