@@ -40,10 +40,11 @@ export async function fetchProduct(slug: string): Promise<Product> {
 }
 
 // React Query Hooks
-export function useProducts(category?: string, sort?: string, q?: string) {
+export function useProducts(category?: string, sort?: string, q?: string, enabled: boolean = true) {
   return useQuery({
     queryKey: ["products", category, sort, q],
     queryFn: () => fetchProducts(category, sort, q),
+    enabled,
     staleTime: 5 * 60 * 1000, // 5 minutes — prevents re-fetching on every page nav/tab focus
   });
 }

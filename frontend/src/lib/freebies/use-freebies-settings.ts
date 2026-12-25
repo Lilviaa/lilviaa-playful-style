@@ -40,7 +40,7 @@ export function useFreebiesSettings() {
   return useQuery({
     queryKey: FREEBIES_SETTINGS_QUERY_KEY,
     queryFn: () => freebiesService.getSettings(),
-    staleTime: IS_FREEBIES_MOCK_ENABLED ? 30 * 1000 : 5 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 }
 

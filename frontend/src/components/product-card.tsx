@@ -112,6 +112,8 @@ export function ProductCard({ product }: { product: Product }) {
       qty: 1,
       max_qty: defaultVariant.stock || 10,
       variant_id: defaultVariant.id,
+      category: product.category,
+      category_id: product.category_id,
     });
     
     toast.success("Added to cart!");

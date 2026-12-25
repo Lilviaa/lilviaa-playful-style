@@ -9,7 +9,6 @@ import { FreebiesOfferPreview } from "@/components/admin/freebies/freebies-offer
 import { FreebiesProductList } from "@/components/admin/freebies/freebies-product-list";
 import {
   DEFAULT_FREEBIES_CATEGORY_SLUG,
-  IS_FREEBIES_MOCK_ENABLED,
   MOCK_FREEBIES_CATEGORY_FALLBACK,
   filterOnlyFreebiesProducts,
   filterOutFreebiesCategories,
@@ -153,15 +152,6 @@ function AdminFreebiesPage() {
             Manage free product offers for your customers.
           </p>
         </div>
-
-        <div className="inline-flex w-max items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
-          <Info className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {IS_FREEBIES_MOCK_ENABLED
-              ? "Development Mock Adapter Active"
-              : "Backend API Pending Integration"}
-          </span>
-        </div>
       </div>
 
       {usingMockCategoryFallback && !isLoadingCategories && (
@@ -169,7 +159,7 @@ function AdminFreebiesPage() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p>
             No category with slug <code>{DEFAULT_FREEBIES_CATEGORY_SLUG}</code> was returned from
-            the API. Using a frontend mock category representation until the backend creates the
+            the API yet. Run migration <code>032_freebies.sql</code> in Supabase to initialize the
             default Freebies category.
           </p>
         </div>
@@ -189,7 +179,6 @@ function AdminFreebiesPage() {
           saveStatus={saveStatus}
           errorMessage={errorMessage}
           onSave={handleSave}
-          mockDisabledInProd={!IS_FREEBIES_MOCK_ENABLED}
         />
 
         <FreebiesOfferPreview enabled={enabled} eligibleCategoryName={selectedCategoryName} />

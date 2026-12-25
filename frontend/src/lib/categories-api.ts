@@ -16,10 +16,11 @@ export interface Category {
   sort_order: number;
   emoji?: string;
   applicable_genders: string[];
+  is_reward_only?: boolean;
 }
 
 export const getCategories = async (): Promise<Category[]> => {
-  const res = await apiFetch("/categories");
+  const res = await apiFetch("/categories?include_reward=true");
   if (!res.ok) throw new Error("Failed to fetch categories");
   return res.json();
 };

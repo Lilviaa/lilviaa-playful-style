@@ -126,18 +126,21 @@ def send_customer_order_confirmation(order: dict):
             
             qty = item.get("quantity", item.get("qty", 1))
             price = item.get("unit_price", item.get("price", 0))
+            is_freebie = bool(item.get("is_freebie", False)) or float(price or 0) == 0
             total = qty * price
             
             size_html = f"<span style='color: #8C6D56; font-size: 12px;'>Size: {size}</span>" if size else ""
+            freebie_badge = "<span style='display:inline-block;margin-left:6px;padding:2px 6px;border-radius:999px;background:#D1FAE5;color:#065F46;font-size:10px;font-weight:700;'>FREE GIFT</span>" if is_freebie else ""
+            price_display = "<span style='color:#065F46;font-weight:700;'>FREE</span>" if is_freebie else format_inr(total)
             
             items_html += f"""
             <tr>
                 <td style="padding: 15px 12px; border-bottom: 1px solid #E5DFD5; vertical-align: top;">
-                    <div style="font-weight: 700; color: {BRAND_COCOA};">{name}</div>
+                    <div style="font-weight: 700; color: {BRAND_COCOA};">{name}{freebie_badge}</div>
                     {size_html}
                 </td>
                 <td style="padding: 15px 12px; border-bottom: 1px solid #E5DFD5; text-align: center; color: {BRAND_COCOA};">{qty}</td>
-                <td style="padding: 15px 12px; border-bottom: 1px solid #E5DFD5; text-align: right; font-weight: 700; color: {BRAND_COCOA};">{format_inr(total)}</td>
+                <td style="padding: 15px 12px; border-bottom: 1px solid #E5DFD5; text-align: right; font-weight: 700; color: {BRAND_COCOA};">{price_display}</td>
             </tr>
             """
 

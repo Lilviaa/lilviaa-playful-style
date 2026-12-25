@@ -7,6 +7,10 @@ class OrderItemCreate(BaseModel):
     quantity: int
     unit_price: float
 
+class FreebieOrderItemCreate(BaseModel):
+    product_variant_id: str
+    quantity: int = 1
+
 class OrderCreate(BaseModel):
     # For now, we accept address details to create an address or use an existing one
     shipping_address_id: Optional[str] = None
@@ -24,6 +28,7 @@ class OrderCreate(BaseModel):
     total_amount: Optional[float] = None
     shipping_amount: Optional[float] = None
     items: List[OrderItemCreate]
+    freebie_items: List[FreebieOrderItemCreate] = []
     
     coupon_code: Optional[str] = None
 
@@ -34,6 +39,7 @@ class OrderItemResponse(BaseModel):
     quantity: int
     unit_price: float
     total_price: float
+    is_freebie: bool = False
     created_at: datetime
     
     model_config = ConfigDict(from_attributes=True)

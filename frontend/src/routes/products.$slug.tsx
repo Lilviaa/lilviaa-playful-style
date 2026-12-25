@@ -221,6 +221,8 @@ function ProductDetailContent({ product }: { product: Product }) {
       qty,
       max_qty: displayStock,
       variant_id: activeVariant?.id || "",
+      category: product.category,
+      category_id: product.category_id,
     });
     toast.success(`${product.name} added to cart`, {
       description: `Size ${size} · Qty ${qty}`,
@@ -240,6 +242,8 @@ function ProductDetailContent({ product }: { product: Product }) {
       qty,
       max_qty: displayStock,
       variant_id: activeVariant?.id || "",
+      category: product.category,
+      category_id: product.category_id,
     }));
     navigate({ to: "/checkout", search: { type: "buy_now" } });
   };

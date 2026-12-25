@@ -134,6 +134,7 @@ def list_orders(
                 "sku": variant.get("sku", ""),
                 "quantity": oi["quantity"],
                 "price_at_purchase": float(oi["unit_price"]),
+                "is_freebie": bool(oi.get("is_freebie", False)),
             })
 
         addr_snap = o.get("shipping_address") or {}

@@ -14,6 +14,8 @@ export type CartItem = {
   qty: number;
   max_qty: number;
   variant_id: string;
+  category?: string;
+  category_id?: string;
 };
 
 type CartCtx = {
@@ -130,6 +132,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
           qty: row.quantity,
           max_qty: variant.stock,
           variant_id: row.product_variant_id,
+          category: product.category?.slug || (typeof product.category === "string" ? product.category : undefined),
+          category_id: product.category_id || product.category?.id,
         };
       });
 

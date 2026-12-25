@@ -5,6 +5,11 @@ from app.models.public_product import PublicProductResponse
 from app.core.limiter import limiter, PreAuthRateLimit
 from app.db.supabase import get_supabase, get_fresh_supabase
 from app.core.exceptions import AppError
+from app.services.freebies_service import (
+    DEFAULT_FREEBIES_SLUG,
+    get_reward_category_id,
+    is_freebies_product_row,
+)
 
 router = APIRouter()
 
@@ -82,6 +87,7 @@ def map_product(row: dict) -> dict:
         "stock": total_stock,
         "variants": variants,
         "category": category_slug,
+        "category_id": row.get("category_id"),
         "gender": row.get("gender") or "unisex",
         "ageRange": row.get("age_range") or "",
         "sizes": sizes,
@@ -110,11 +116,20 @@ def get_products(
 ):
     """Fetch published products with optional filtering, sorting, search, and pagination."""
     supabase = get_supabase()
+
+    if category and category.strip().lower() == DEFAULT_FREEBIES_SLUG:
+        response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
+        return []
+
+    reward_category_id = get_reward_category_id(supabase)
     
     # We use inner join on category if filtering, else left join
     select_clause = "*, category:categories!inner(slug), product_images(*), product_variants(*)" if category else "*, category:categories(slug), product_images(*), product_variants(*)"
     
     query = supabase.table("products").select(select_clause).eq("status", "published")
+
+    if reward_category_id:
+        query = query.or_(f"category_id.is.null,category_id.neq.{reward_category_id}")
     
     if category:
         query = query.eq("categories.slug", category)
@@ -176,10 +191,16 @@ def get_products(
 def get_featured_products(request: Request, response: Response):
     """Fetch featured published products (e.g. tag is bestseller or new). Limit to 8."""
     supabase = get_supabase()
+    reward_category_id = get_reward_category_id(supabase)
     
     query = supabase.table("products").select(
         "*, category:categories(slug), product_images(*), product_variants(*)"
-    ).eq("status", "published").in_("tag", ["bestseller", "new"]).order("created_at", desc=True).limit(8)
+    ).eq("status", "published").in_("tag", ["bestseller", "new"])
+
+    if reward_category_id:
+        query = query.or_(f"category_id.is.null,category_id.neq.{reward_category_id}")
+
+    query = query.order("created_at", desc=True).limit(8)
     
     result = query.execute()
     response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
@@ -233,6 +254,12 @@ def get_product_by_slug(slug: str, request: Request, response: Response):
     if not result.data:
         raise AppError("Product not found", status_code=404)
 
+    product_row = result.data[0]
+    if not is_admin:
+        reward_category_id = get_reward_category_id(supabase)
+        if is_freebies_product_row(product_row, reward_category_id):
+            raise AppError("Product not found", status_code=404)
+
     # Only cache for unauthenticated public visitors.
     # Admins previewing drafts must always get a fresh response.
     if not is_admin:
@@ -240,4 +267,4 @@ def get_product_by_slug(slug: str, request: Request, response: Response):
     else:
         response.headers["Cache-Control"] = "private, no-store"
 
-    return map_product(result.data[0])
+    return map_product(product_row)

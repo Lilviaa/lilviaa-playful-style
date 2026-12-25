@@ -99,10 +99,16 @@ function AccountOrdersPage() {
                     {order.order_items?.map((item: any) => {
                       const variant = item.product_variants;
                       const product = variant?.products;
+                      const isFreebie = Boolean(item.is_freebie) || Number(item.unit_price) === 0;
                       return (
                         <li key={item.id} className="flex justify-between text-sm">
                           <span className="text-cocoa">
                             <span className="font-medium">{item.quantity}x</span> {product?.name || 'Product'} <span className="text-muted-foreground">(Size: {variant?.size})</span>
+                            {isFreebie && (
+                              <span className="ml-2 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                                Free Gift
+                              </span>
+                            )}
                           </span>
                         </li>
                       );

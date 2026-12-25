@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useCart, formatINR } from "@/lib/cart";
 import { apiFetch } from "@/lib/api";
 import { formatOrderId } from "@/lib/utils";
+import { clearStoredFreebieSelections } from "@/lib/freebies";
 
 const searchSchema = z.object({
   order_id: z.string().optional(),
@@ -52,10 +53,14 @@ function OrderSuccessPage() {
       }
     }
     fetchOrderDetails();
-    // Clear the cart if not Buy It Now
+    // Clear the cart if not Buy It Now, and always clear claimed freebies for the completed flow
     const wasBuyNow = sessionStorage.getItem("wasBuyNow");
     if (!wasBuyNow) {
       clear();
+      clearStoredFreebieSelections("cart");
+    } else {
+      clearStoredFreebieSelections("buy_now");
+      sessionStorage.removeItem("buyNowItem");
     }
     sessionStorage.removeItem("wasBuyNow");
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -6,6 +6,7 @@ import {
   createSelectedFreebieId,
   readStoredFreebieSelections,
   writeStoredFreebieSelections,
+  type FreebieStorageScope,
 } from "./freebies-selection-storage";
 import { getVariantRemainingStock } from "./freebies-eligibility";
 import {
@@ -26,18 +27,27 @@ export interface AddFreebieGiftInput {
   maxQty: number;
 }
 
-export function useFreebieSelection() {
+export function useFreebieSelection(storageScope: FreebieStorageScope = "cart") {
   const [selectedGifts, setSelectedGiftsState] = useState<SelectedFreebie[]>(() =>
-    readStoredFreebieSelections(),
+    readStoredFreebieSelections(storageScope),
   );
   // Keep synchronous ref so rapid double-clicks never exceed allowedFreebies or stock
   const latestGiftsRef = useRef<SelectedFreebie[]>(selectedGifts);
 
-  const commitGifts = useCallback((next: SelectedFreebie[]) => {
+  const commitGifts = useCallback(
+    (next: SelectedFreebie[]) => {
+      latestGiftsRef.current = next;
+      setSelectedGiftsState(next);
+      writeStoredFreebieSelections(next, storageScope);
+    },
+    [storageScope],
+  );
+
+  useEffect(() => {
+    const next = readStoredFreebieSelections(storageScope);
     latestGiftsRef.current = next;
     setSelectedGiftsState(next);
-    writeStoredFreebieSelections(next);
-  }, []);
+  }, [storageScope]);
 
   useEffect(() => {
     latestGiftsRef.current = selectedGifts;
@@ -47,15 +57,23 @@ export function useFreebieSelection() {
     if (typeof window === "undefined") return;
 
     const handleSync = (event: Event) => {
-      const custom = event as CustomEvent<SelectedFreebie[]>;
-      const next = Array.isArray(custom.detail) ? custom.detail : readStoredFreebieSelections();
+      const custom = event as CustomEvent<{ scope?: FreebieStorageScope; gifts?: SelectedFreebie[] } | SelectedFreebie[]>;
+      const detail = custom.detail;
+      if (detail && !Array.isArray(detail) && detail.scope && detail.scope !== storageScope) {
+        return;
+      }
+      const next = Array.isArray(detail)
+        ? detail
+        : Array.isArray(detail?.gifts)
+          ? detail.gifts
+          : readStoredFreebieSelections(storageScope);
       latestGiftsRef.current = next;
       setSelectedGiftsState(next);
     };
 
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === FREEBIES_SELECTION_STORAGE_KEY) {
-        const next = readStoredFreebieSelections();
+      if (storageScope === "cart" && event.key === FREEBIES_SELECTION_STORAGE_KEY) {
+        const next = readStoredFreebieSelections(storageScope);
         latestGiftsRef.current = next;
         setSelectedGiftsState(next);
       }
@@ -67,7 +85,7 @@ export function useFreebieSelection() {
       window.removeEventListener(FREEBIES_SELECTION_UPDATED_EVENT, handleSync);
       window.removeEventListener("storage", handleStorage);
     };
-  }, []);
+  }, [storageScope]);
 
   const addGift = useCallback(
     (
@@ -218,8 +236,8 @@ export function useFreebieSelection() {
   const clearGifts = useCallback(() => {
     latestGiftsRef.current = [];
     setSelectedGiftsState([]);
-    clearStoredFreebieSelections();
-  }, []);
+    clearStoredFreebieSelections(storageScope);
+  }, [storageScope]);
 
   return {
     selectedGifts,

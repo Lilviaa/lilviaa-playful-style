@@ -12,6 +12,7 @@ import { z } from "zod";
 import { useEffect, useState, useRef } from "react";
 import { ArrowRight, CreditCard, Landmark, Banknote, SmartphoneNfc, Check, Lock, ChevronLeft, ShieldCheck, Truck, ShieldAlert, ChevronDown, ChevronUp, Loader2, Trash2, CheckCircle2, MapPin, XCircle, Gift } from "lucide-react";
 import { useFreebieEligibility } from "@/lib/freebies";
+import { FreebieCartBanner } from "@/components/freebies";
 import { usePincode } from "@/hooks/usePincode";
 import {
   Form,
@@ -84,10 +85,12 @@ function CheckoutPage() {
   const items = isBuyNow ? [buyNowItem] : cartItems;
   const subtotal = isBuyNow ? (buyNowItem.price * buyNowItem.qty) : cartSubtotal;
 
-  // Frontend-only Freebies preview for cart checkouts.
-  // IMPORTANT: Never included in `/orders/` payload or Razorpay payment amounts until backend support is added.
-  const freebieEligibility = useFreebieEligibility({ notifyOnAutoRemove: !isBuyNow });
-  const previewFreeGifts = !isBuyNow ? freebieEligibility.selectedGifts : [];
+  const freebieEligibility = useFreebieEligibility({
+    notifyOnAutoRemove: true,
+    overrideItems: isBuyNowIntent ? (buyNowItem ? [buyNowItem] : []) : undefined,
+    storageScope: isBuyNowIntent ? "buy_now" : "cart",
+  });
+  const previewFreeGifts = freebieEligibility.selectedGifts;
   const previewFreeGiftsCount = previewFreeGifts.length;
   const freeGiftsRowLabel =
     previewFreeGiftsCount === 1 ? "Free gift" : `Free gifts (${previewFreeGiftsCount})`;
@@ -260,6 +263,10 @@ function CheckoutPage() {
           quantity: it.qty,
           unit_price: it.price
         })),
+        freebie_items: freebieEligibility.selectedGifts.map(g => ({
+          product_variant_id: g.variantId,
+          quantity: g.quantity || 1,
+        })),
         coupon_code: appliedCoupon?.valid ? couponCodeInput.trim() : null
       };
 
@@ -277,6 +284,7 @@ function CheckoutPage() {
       
       if (values.paymentMethod === "cod") {
         if (!isBuyNow) clear();
+        freebieEligibility.clearGifts();
         if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
         navigate({ to: "/order-success", replace: true, search: { order_id: orderData.id, amount: orderData.total_amount } });
         return;
@@ -318,6 +326,7 @@ function CheckoutPage() {
               throw new Error("Payment verification failed");
             }
             if (!isBuyNow) clear();
+            freebieEligibility.clearGifts();
             if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
             navigate({ 
               to: "/order-success",  
@@ -353,6 +362,7 @@ function CheckoutPage() {
                 if (data.status === "processing" || data.status === "confirmed") {
                   if ((window as any)._rzpPollInterval) clearInterval((window as any)._rzpPollInterval);
                   if (!isBuyNow) clear();
+                  freebieEligibility.clearGifts();
                   if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
                   navigate({ 
                     to: "/order-success",  
@@ -379,6 +389,7 @@ function CheckoutPage() {
                     clearInterval(graceInterval);
                     if ((window as any)._rzpPollInterval) clearInterval((window as any)._rzpPollInterval);
                     if (!isBuyNow) clear();
+                    freebieEligibility.clearGifts();
                     if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
                     navigate({ 
                       to: "/order-success",  
@@ -416,6 +427,7 @@ function CheckoutPage() {
               setIsVerifyingPayment(true);
               
               if (!isBuyNow) clear();
+              freebieEligibility.clearGifts();
               if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
               
               navigate({ 
@@ -683,6 +695,18 @@ function CheckoutPage() {
                 {/* PAGE 1: Address & Payment */}
                 {activeStep === "step-1" && (
                   <div className="space-y-6">
+                    {freebieEligibility.allowedFreebies > 0 && (
+                      <FreebieCartBanner
+                        eligibility={freebieEligibility}
+                        rewardProducts={freebieEligibility.rewardProducts}
+                        isRewardProductsLoading={freebieEligibility.isRewardProductsLoading}
+                        isRewardProductsError={freebieEligibility.isRewardProductsError}
+                        onRetryRewardProducts={() => freebieEligibility.refetchRewardProducts()}
+                        onAddGift={freebieEligibility.addGift}
+                        onReplaceGift={freebieEligibility.replaceGift}
+                        onRemoveGift={freebieEligibility.removeGift}
+                      />
+                    )}
                     <div className="rounded-3xl bg-card p-6 md:p-8 shadow-cute animate-in fade-in slide-in-from-right-4 duration-300">
                       <h2 className="font-display text-2xl text-cocoa mb-6">Delivery Address</h2>
                       
