@@ -124,10 +124,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const hasPriceOverride = variant.price_override !== null && variant.price_override !== undefined;
         if (hasPriceOverride) {
           const overrideVal = Number(variant.price_override);
-          price =
-            isSaleActive && basePrice > 0
-              ? Math.floor(overrideVal * (Number(rawSalePrice) / basePrice))
-              : overrideVal;
+          if (overrideVal <= 0) {
+            price = 0;
+          } else {
+            price =
+              isSaleActive && basePrice > 0
+                ? Math.max(1, Math.round(overrideVal * (Number(rawSalePrice) / basePrice)))
+                : overrideVal;
+          }
         }
 
           let imageUrl = product.image_url || "";

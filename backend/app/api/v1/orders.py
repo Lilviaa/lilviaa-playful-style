@@ -42,6 +42,38 @@ class VerifyPaymentRequest(BaseModel):
     razorpay_order_id: str
     razorpay_signature: str
 
+def _compute_variant_unit_price(prod: dict, v_data: dict, now: datetime) -> float:
+    """Calculate authoritative server-side unit price for a variant, preventing non-zero overrides from truncating to 0."""
+    base_price = float(prod.get("base_price") or 0)
+    sale_price = prod.get("sale_price")
+
+    is_sale_active = False
+    if sale_price is not None and float(sale_price) > 0:
+        is_sale_active = True
+        sale_start_str = prod.get("sale_start")
+        sale_end_str = prod.get("sale_end")
+        if sale_start_str:
+            sale_start = datetime.fromisoformat(sale_start_str.replace("Z", "+00:00"))
+            if now < sale_start:
+                is_sale_active = False
+        if sale_end_str:
+            sale_end = datetime.fromisoformat(sale_end_str.replace("Z", "+00:00"))
+            if now > sale_end:
+                is_sale_active = False
+
+    price_override = v_data.get("price_override")
+    if price_override is not None:
+        override_val = float(price_override)
+        if override_val <= 0:
+            return 0.0
+        if is_sale_active and base_price > 0:
+            discount_multiplier = float(sale_price) / base_price
+            return float(max(1, round(override_val * discount_multiplier)))
+        return override_val
+
+    return float(sale_price) if is_sale_active else base_price
+
+
 def enqueue_notifications(background_tasks, created_order):
     """Send both email and WhatsApp notifications as background tasks."""
     # Email notifications
@@ -157,34 +189,7 @@ def create_order(order: OrderCreate, request: Request, background_tasks: Backgro
             raise AppError(f"Insufficient stock. Only {available} left.", status_code=400)
 
         # Calculate Price
-        base_price = float(prod.get("base_price") or 0)
-        sale_price = prod.get("sale_price")
-        
-        is_sale_active = False
-        if sale_price is not None and float(sale_price) > 0:
-            is_sale_active = True
-            sale_start_str = prod.get("sale_start")
-            sale_end_str = prod.get("sale_end")
-            if sale_start_str:
-                sale_start = datetime.fromisoformat(sale_start_str.replace("Z", "+00:00"))
-                if now < sale_start:
-                    is_sale_active = False
-            if sale_end_str:
-                sale_end = datetime.fromisoformat(sale_end_str.replace("Z", "+00:00"))
-                if now > sale_end:
-                    is_sale_active = False
-        
-        price_override = v_data.get("price_override")
-        
-        # Recalculate true unit price based on variant override and sale multiplier
-        if price_override is not None:
-            if is_sale_active and base_price > 0:
-                discount_multiplier = float(sale_price) / base_price
-                true_unit_price = int(float(price_override) * discount_multiplier)
-            else:
-                true_unit_price = float(price_override)
-        else:
-            true_unit_price = float(sale_price) if is_sale_active else base_price
+        true_unit_price = _compute_variant_unit_price(prod, v_data, now)
 
         item.unit_price = true_unit_price
         item_total = true_unit_price * item.quantity
@@ -805,33 +810,7 @@ def validate_coupon(req: ValidateCouponRequest, request: Request):
                     continue
                 
                 prod = v_data.get("products", {})
-                base_price = float(prod.get("base_price") or 0)
-                sale_price = prod.get("sale_price")
-                
-                is_sale_active = False
-                if sale_price is not None and float(sale_price) > 0:
-                    is_sale_active = True
-                    sale_start_str = prod.get("sale_start")
-                    sale_end_str = prod.get("sale_end")
-                    if sale_start_str:
-                        sale_start = datetime.fromisoformat(sale_start_str.replace("Z", "+00:00"))
-                        if now < sale_start:
-                            is_sale_active = False
-                    if sale_end_str:
-                        sale_end = datetime.fromisoformat(sale_end_str.replace("Z", "+00:00"))
-                        if now > sale_end:
-                            is_sale_active = False
-                
-                price_override = v_data.get("price_override")
-                
-                if price_override is not None:
-                    if is_sale_active and base_price > 0:
-                        discount_multiplier = float(sale_price) / base_price
-                        true_unit_price = int(float(price_override) * discount_multiplier)
-                    else:
-                        true_unit_price = float(price_override)
-                else:
-                    true_unit_price = float(sale_price) if is_sale_active else base_price
+                true_unit_price = _compute_variant_unit_price(prod, v_data, now)
 
                 item_total = true_unit_price * qty
                 calculated_subtotal += item_total

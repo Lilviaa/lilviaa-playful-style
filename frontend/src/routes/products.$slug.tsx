@@ -146,12 +146,16 @@ function ProductDetailContent({ product }: { product: Product }) {
   let displayCompareAt = product.compareAt;
 
   if (activeVariant?.price_override !== null && activeVariant?.price_override !== undefined) {
-    if (product.compareAt && product.compareAt > 0) {
+    const overrideVal = activeVariant.price_override;
+    if (overrideVal <= 0) {
+      displayPrice = 0;
+      displayCompareAt = product.compareAt || (product.price > 0 ? product.price : undefined);
+    } else if (product.compareAt && product.compareAt > 0) {
       const discountMultiplier = product.price / product.compareAt;
-      displayCompareAt = activeVariant.price_override;
-      displayPrice = Math.floor(activeVariant.price_override * discountMultiplier);
+      displayPrice = Math.max(1, Math.round(overrideVal * discountMultiplier));
+      displayCompareAt = overrideVal > displayPrice ? overrideVal : undefined;
     } else {
-      displayPrice = activeVariant.price_override;
+      displayPrice = overrideVal;
       displayCompareAt = undefined;
     }
   }

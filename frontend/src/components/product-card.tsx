@@ -67,9 +67,14 @@ export function ProductCard({ product }: { product: Product }) {
       }
       
       if (product.compareAt && product.compareAt > 0) {
-        const discountMultiplier = product.price / product.compareAt;
-        displayCompareAt = minPrice; // The pre-sale price of the cheapest variant
-        displayPrice = Math.floor(minPrice * discountMultiplier);
+        if (minPrice <= 0) {
+          displayPrice = 0;
+          displayCompareAt = product.compareAt;
+        } else {
+          const discountMultiplier = product.price / product.compareAt;
+          displayPrice = Math.max(1, Math.round(minPrice * discountMultiplier));
+          displayCompareAt = minPrice > displayPrice ? minPrice : undefined;
+        }
       } else {
         displayPrice = minPrice;
         displayCompareAt = undefined;
@@ -79,8 +84,8 @@ export function ProductCard({ product }: { product: Product }) {
 
   // Calculate discount percentage
   let discountPercentage = 0;
-  if (product.compareAt && product.compareAt > displayPrice) {
-    discountPercentage = Math.round(((product.compareAt - displayPrice) / product.compareAt) * 100);
+  if (displayCompareAt && displayCompareAt > displayPrice) {
+    discountPercentage = Math.round(((displayCompareAt - displayPrice) / displayCompareAt) * 100);
   }
 
   const handleAddToCart = (e: React.MouseEvent) => {
