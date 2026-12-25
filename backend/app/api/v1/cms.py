@@ -32,7 +32,7 @@ def get_company_settings(request: Request, response: Response):
     if not res.data:
         raise HTTPException(status_code=404, detail="Company settings not initialized")
 
-    response.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=120"
+    response.headers["Cache-Control"] = "no-store"
     return res.data[0]
 
 @router.get("/featured-products", dependencies=[Depends(PreAuthRateLimit("120/minute"))])

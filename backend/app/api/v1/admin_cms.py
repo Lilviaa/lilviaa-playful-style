@@ -205,9 +205,12 @@ def update_company_settings(updates: CompanySettingsUpdate, request: Request):
     supabase = get_supabase()
     
     update_data = updates.model_dump(exclude_unset=True)
-    # Temporary fix: pop maintenance columns if they don't exist in DB schema yet
-    update_data.pop("is_maintenance_mode", None)
-    update_data.pop("maintenance_end_time", None)
+    # Normalize empty string timestamp to None for Postgres timestamptz column
+    if "maintenance_end_time" in update_data and (
+        update_data["maintenance_end_time"] == ""
+        or (isinstance(update_data["maintenance_end_time"], str) and not update_data["maintenance_end_time"].strip())
+    ):
+        update_data["maintenance_end_time"] = None
     
     res = supabase.table("company_settings") \
         .update(update_data) \
@@ -217,9 +220,4 @@ def update_company_settings(updates: CompanySettingsUpdate, request: Request):
     if not res.data:
         raise AppError("Failed to update company settings", status_code=500)
         
-    # Inject the popped values back into response so the UI doesn't crash
-    response_data = res.data[0]
-    response_data["is_maintenance_mode"] = updates.is_maintenance_mode
-    response_data["maintenance_end_time"] = updates.maintenance_end_time
-    
-    return response_data
+    return res.data[0]

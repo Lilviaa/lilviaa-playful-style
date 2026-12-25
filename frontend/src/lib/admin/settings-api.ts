@@ -34,6 +34,7 @@ export interface CompanySettings {
   
   // Website Status
   is_maintenance_mode?: boolean;
+  maintenance_end_time?: string | null;
 }
 
 // Public hook to fetch settings

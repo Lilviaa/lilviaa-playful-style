@@ -14,6 +14,21 @@ export const Route = createFileRoute("/admin/shop")({
   component: CompanySettingsPage,
 });
 
+function toDateTimeLocalValue(iso?: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function toIsoOrNull(localValue?: string | null): string | null {
+  if (!localValue || !localValue.trim()) return null;
+  const date = new Date(localValue);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
 function CompanySettingsPage() {
   const { data: settings, isLoading } = useCompanySettings();
   const updateMutation = useUpdateCompanySettings();
@@ -48,7 +63,10 @@ function CompanySettingsPage() {
 
   useEffect(() => {
     if (settings) {
-      setFormData(settings);
+      setFormData({
+        ...settings,
+        maintenance_end_time: toDateTimeLocalValue(settings.maintenance_end_time),
+      });
     }
   }, [settings]);
 
@@ -80,7 +98,11 @@ function CompanySettingsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    updateMutation.mutate(formData, {
+    const payload = {
+      ...formData,
+      maintenance_end_time: toIsoOrNull(formData.maintenance_end_time),
+    };
+    updateMutation.mutate(payload, {
       onSuccess: () => {
         toast.success("Company details updated successfully");
       },
@@ -393,7 +415,12 @@ function CompanySettingsPage() {
 
         <div className="flex justify-end gap-4 pb-12">
           <Button type="button" variant="outline" onClick={() => {
-            if (settings) setFormData(settings);
+            if (settings) {
+              setFormData({
+                ...settings,
+                maintenance_end_time: toDateTimeLocalValue(settings.maintenance_end_time),
+              });
+            }
           }}>
             Reset
           </Button>
