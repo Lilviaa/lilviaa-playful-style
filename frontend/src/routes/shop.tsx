@@ -5,6 +5,12 @@ import { useProducts, useCategories } from "@/lib/products-api";
 import { ProductCard } from "@/components/product-card";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  filterOutFreebiesCategories,
+  filterOutFreebiesProducts,
+  findFreebiesCategory,
+  isFreebiesCategory,
+} from "@/lib/freebies";
 
 export const Route = createFileRoute("/shop")({
   validateSearch: (search: Record<string, unknown>): { category?: string; tag?: string } => {
@@ -48,13 +54,24 @@ function ShopPage() {
   );
   const { data: dbCategories = [] } = useCategories();
 
+  const freebiesCategory = useMemo(() => findFreebiesCategory(dbCategories), [dbCategories]);
+
+  const visibleCategories = useMemo(
+    () => filterOutFreebiesCategories(dbCategories, freebiesCategory?.id),
+    [dbCategories, freebiesCategory?.id],
+  );
+
   const items = useMemo(() => {
-    return products.filter((p) => {
+    const storefrontProducts = filterOutFreebiesProducts(products, freebiesCategory?.id);
+    if (cat !== "all" && isFreebiesCategory({ slug: cat }, freebiesCategory?.id)) {
+      return [];
+    }
+    return storefrontProducts.filter((p) => {
       if (tag === "all") return true;
       if (tag === "sale") return p.tag === "sale" || !!p.compareAt;
       return p.tag === tag;
     });
-  }, [tag, products]);
+  }, [tag, cat, products, freebiesCategory?.id]);
 
   return (
     <div>
@@ -80,8 +97,7 @@ function ShopPage() {
               onChange={setCat}
               options={[
                 { v: "all", l: "All" },
-                ...dbCategories
-                  .map((c) => ({ v: c.slug, l: c.name })),
+                ...visibleCategories.map((c) => ({ v: c.slug, l: c.name })),
               ]}
             />
           </div>

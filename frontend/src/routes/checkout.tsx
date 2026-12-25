@@ -10,7 +10,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useEffect, useState, useRef } from "react";
-import { ArrowRight, CreditCard, Landmark, Banknote, SmartphoneNfc, Check, Lock, ChevronLeft, ShieldCheck, Truck, ShieldAlert, ChevronDown, ChevronUp, Loader2, Trash2, CheckCircle2, MapPin, XCircle } from "lucide-react";
+import { ArrowRight, CreditCard, Landmark, Banknote, SmartphoneNfc, Check, Lock, ChevronLeft, ShieldCheck, Truck, ShieldAlert, ChevronDown, ChevronUp, Loader2, Trash2, CheckCircle2, MapPin, XCircle, Gift } from "lucide-react";
+import { useFreebieEligibility } from "@/lib/freebies";
+import { FreebieCartBanner } from "@/components/freebies";
 import { usePincode } from "@/hooks/usePincode";
 import {
   Form,
@@ -82,6 +84,16 @@ function CheckoutPage() {
   const isBuyNow = !!buyNowItem;
   const items = isBuyNow ? [buyNowItem] : cartItems;
   const subtotal = isBuyNow ? (buyNowItem.price * buyNowItem.qty) : cartSubtotal;
+
+  const freebieEligibility = useFreebieEligibility({
+    notifyOnAutoRemove: true,
+    overrideItems: isBuyNowIntent ? (buyNowItem ? [buyNowItem] : []) : undefined,
+    storageScope: isBuyNowIntent ? "buy_now" : "cart",
+  });
+  const previewFreeGifts = freebieEligibility.selectedGifts;
+  const previewFreeGiftsCount = previewFreeGifts.length;
+  const freeGiftsRowLabel =
+    previewFreeGiftsCount === 1 ? "Free gift" : `Free gifts (${previewFreeGiftsCount})`;
 
   const handleRemoveItem = (slug: string, size: string, variant_id: string) => {
     if (isBuyNow) {
@@ -251,6 +263,10 @@ function CheckoutPage() {
           quantity: it.qty,
           unit_price: it.price
         })),
+        freebie_items: freebieEligibility.selectedGifts.map(g => ({
+          product_variant_id: g.variantId,
+          quantity: g.quantity || 1,
+        })),
         coupon_code: appliedCoupon?.valid ? couponCodeInput.trim() : null
       };
 
@@ -268,6 +284,7 @@ function CheckoutPage() {
       
       if (values.paymentMethod === "cod") {
         if (!isBuyNow) clear();
+        freebieEligibility.clearGifts();
         if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
         navigate({ to: "/order-success", replace: true, search: { order_id: orderData.id, amount: orderData.total_amount } });
         return;
@@ -309,6 +326,7 @@ function CheckoutPage() {
               throw new Error("Payment verification failed");
             }
             if (!isBuyNow) clear();
+            freebieEligibility.clearGifts();
             if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
             navigate({ 
               to: "/order-success",  
@@ -344,6 +362,7 @@ function CheckoutPage() {
                 if (data.status === "processing" || data.status === "confirmed") {
                   if ((window as any)._rzpPollInterval) clearInterval((window as any)._rzpPollInterval);
                   if (!isBuyNow) clear();
+                  freebieEligibility.clearGifts();
                   if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
                   navigate({ 
                     to: "/order-success",  
@@ -370,6 +389,7 @@ function CheckoutPage() {
                     clearInterval(graceInterval);
                     if ((window as any)._rzpPollInterval) clearInterval((window as any)._rzpPollInterval);
                     if (!isBuyNow) clear();
+                    freebieEligibility.clearGifts();
                     if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
                     navigate({ 
                       to: "/order-success",  
@@ -407,6 +427,7 @@ function CheckoutPage() {
               setIsVerifyingPayment(true);
               
               if (!isBuyNow) clear();
+              freebieEligibility.clearGifts();
               if (isBuyNow) sessionStorage.setItem("wasBuyNow", "true");
               
               navigate({ 
@@ -542,6 +563,35 @@ function CheckoutPage() {
           
           {/* Horizontal Items Scroll */}
           <div className="flex overflow-x-auto gap-3 pb-4 snap-x hide-scrollbar">
+            {previewFreeGifts.map((gift, idx) => (
+              <div
+                key={gift.id}
+                className="flex-shrink-0 w-[200px] flex gap-3 bg-gradient-to-br from-mint/20 to-blush/20 border border-mint p-2 rounded-2xl snap-start relative"
+              >
+                <img
+                  src={gift.image ? getOptimizedImageUrl(gift.image, 100, 75) : "/fallback-image.jpg"}
+                  alt={gift.name}
+                  className="h-16 w-12 rounded-xl object-cover bg-muted shrink-0"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (gift.image && img.src !== gift.image) img.src = gift.image;
+                  }}
+                />
+                <div className="flex flex-col justify-center min-w-0">
+                  <span className="inline-flex w-max items-center gap-1 rounded-full bg-mint/80 px-1.5 py-0.5 text-[9px] font-bold uppercase text-cocoa">
+                    <Gift className="h-2.5 w-2.5" />{" "}
+                    {previewFreeGiftsCount > 1 ? `Free Gift ${idx + 1}` : "Free Gift"}
+                  </span>
+                  <h4 className="font-display text-sm font-bold text-cocoa truncate mt-0.5">
+                    {gift.name}
+                  </h4>
+                  <p className="text-[10px] text-muted-foreground">
+                    Size: {gift.size} • Qty: 1
+                  </p>
+                  <p className="text-xs font-bold text-emerald-700 mt-0.5">FREE (₹0)</p>
+                </div>
+              </div>
+            ))}
             {items.map((it) => (
               <div key={it.slug + it.size} className="flex-shrink-0 w-[200px] flex gap-3 bg-[#fcf9f2] border border-border p-2 rounded-2xl snap-start relative group">
                 <img src={it.image ? getOptimizedImageUrl(it.image, 100, 75) : "/fallback-image.jpg"} alt={it.name} className="h-16 w-12 rounded-xl object-cover bg-muted shrink-0" onError={(e) => { const img = e.currentTarget; if (it.image && img.src !== it.image) { img.src = it.image; } }} />
@@ -571,6 +621,12 @@ function CheckoutPage() {
               <dt>Subtotal</dt>
               <dd className="font-semibold text-cocoa">{formatINR(subtotal)}</dd>
             </div>
+            {previewFreeGiftsCount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>{freeGiftsRowLabel}</dt>
+                <dd className="font-bold">FREE</dd>
+              </div>
+            )}
             {discount > 0 && (
               <div className="flex justify-between text-green-600">
                 <dt>Discount</dt>
@@ -639,6 +695,18 @@ function CheckoutPage() {
                 {/* PAGE 1: Address & Payment */}
                 {activeStep === "step-1" && (
                   <div className="space-y-6">
+                    {freebieEligibility.allowedFreebies > 0 && (
+                      <FreebieCartBanner
+                        eligibility={freebieEligibility}
+                        rewardProducts={freebieEligibility.rewardProducts}
+                        isRewardProductsLoading={freebieEligibility.isRewardProductsLoading}
+                        isRewardProductsError={freebieEligibility.isRewardProductsError}
+                        onRetryRewardProducts={() => freebieEligibility.refetchRewardProducts()}
+                        onAddGift={freebieEligibility.addGift}
+                        onReplaceGift={freebieEligibility.replaceGift}
+                        onRemoveGift={freebieEligibility.removeGift}
+                      />
+                    )}
                     <div className="rounded-3xl bg-card p-6 md:p-8 shadow-cute animate-in fade-in slide-in-from-right-4 duration-300">
                       <h2 className="font-display text-2xl text-cocoa mb-6">Delivery Address</h2>
                       
@@ -1004,6 +1072,12 @@ function CheckoutPage() {
                                 <span>Subtotal</span>
                                 <span>{formatINR(subtotal)}</span>
                               </div>
+                              {previewFreeGiftsCount > 0 && (
+                                <div className="flex justify-between text-emerald-700 font-semibold">
+                                  <span>{freeGiftsRowLabel}</span>
+                                  <span>FREE</span>
+                                </div>
+                              )}
                               <div className="flex justify-between text-muted-foreground">
                                 <span>Shipping</span>
                                 <span>{shipping === 0 ? "Free" : formatINR(shipping)}</span>
@@ -1082,6 +1156,42 @@ function CheckoutPage() {
               <h2 className="font-display text-2xl text-cocoa pb-4 border-b border-border">Order Summary</h2>
               
               <ul className="mt-4 mb-6 space-y-4 max-h-[40vh] overflow-y-auto pr-2">
+                {previewFreeGifts.map((gift, idx) => (
+                  <li
+                    key={gift.id}
+                    className="flex gap-4 rounded-2xl border border-mint/80 bg-gradient-to-br from-mint/15 via-card to-blush/15 p-2.5"
+                  >
+                    <img
+                      src={gift.image ? getOptimizedImageUrl(gift.image, 150, 75) : "/fallback-image.jpg"}
+                      alt={gift.name}
+                      className="h-20 w-16 rounded-xl object-cover bg-muted shrink-0"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (gift.image && img.src !== gift.image) img.src = gift.image;
+                      }}
+                    />
+                    <div className="flex flex-1 flex-col justify-center min-w-0">
+                      <span className="mb-1 inline-flex w-max items-center gap-1 rounded-full bg-mint/70 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-cocoa">
+                        <Gift className="h-2.5 w-2.5 text-primary" />{" "}
+                        {previewFreeGiftsCount > 1 ? `Free Gift ${idx + 1}` : "Free Gift"}
+                      </span>
+                      <h3 className="font-display text-base font-bold text-cocoa leading-tight truncate">
+                        {gift.name}
+                      </h3>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        Size: {gift.size} • Qty: 1
+                      </div>
+                      <div className="mt-1 flex items-baseline gap-2">
+                        {gift.originalPrice > 0 && (
+                          <span className="text-xs text-muted-foreground line-through">
+                            {formatINR(gift.originalPrice)}
+                          </span>
+                        )}
+                        <span className="text-sm font-bold text-emerald-700">FREE – ₹0</span>
+                      </div>
+                    </div>
+                  </li>
+                ))}
                 {items.map((it) => (
                   <li key={it.slug + it.size} className="flex gap-4 relative group">
                     <img src={it.image ? getOptimizedImageUrl(it.image, 150, 75) : "/fallback-image.jpg"} alt={it.name} className="h-20 w-16 rounded-xl object-cover bg-muted" onError={(e) => { const img = e.currentTarget; if (it.image && img.src !== it.image) { img.src = it.image; } }} />
@@ -1115,6 +1225,12 @@ function CheckoutPage() {
                   <dt>Subtotal</dt>
                   <dd className="font-semibold text-cocoa">{formatINR(subtotal)}</dd>
                 </div>
+                {previewFreeGiftsCount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <dt>{freeGiftsRowLabel}</dt>
+                    <dd className="font-bold">FREE</dd>
+                  </div>
+                )}
                 {discount > 0 && (
                   <div className="flex justify-between text-green-600">
                     <dt>Discount</dt>

@@ -24,6 +24,7 @@ class CategoryUpdate(BaseModel):
 class CategoryResponse(CategoryBase):
     id: str
     applicable_genders: Optional[list[str]] = ["boys", "girls", "unisex"]
+    is_reward_only: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -6,6 +6,11 @@ from app.db.supabase import get_supabase, get_fresh_supabase
 from app.core.exceptions import AppError
 from app.core.limiter import limiter, PreAuthRateLimit, get_user_id
 from app.services.mailer import send_customer_order_confirmation, send_owner_order_notification
+from app.services.freebies_service import (
+    get_reward_category_id,
+    is_freebies_product_row,
+    validate_order_freebies,
+)
 from app.services.whatsapp import (
     send_customer_order_confirmation as wa_send_customer_confirmation,
     send_owner_order_alert as wa_send_owner_alert,
@@ -122,17 +127,29 @@ def create_order(order: OrderCreate, request: Request, background_tasks: Backgro
     if not variant_ids:
         raise AppError("Order must contain at least one item", status_code=400)
         
-    variants_res = supabase.table("product_variants").select("id, stock, reserved_stock, price_override, products(id, category_id, base_price, sale_price, sale_start, sale_end)").in_("id", variant_ids).execute()
+    variants_res = supabase.table("product_variants").select(
+        "id, stock, reserved_stock, price_override, products(id, name, status, category_id, category:categories(slug), base_price, sale_price, sale_start, sale_end)"
+    ).in_("id", variant_ids).execute()
     variant_map = {v["id"]: v for v in variants_res.data}
+    reward_category_id = get_reward_category_id(supabase)
     
     now = datetime.now(timezone.utc)
     calculated_subtotal = 0.0
     enriched_items = []
 
     for item in order.items:
+        if item.quantity <= 0:
+            raise AppError("Item quantity must be at least 1", status_code=400)
+
         v_data = variant_map.get(item.product_variant_id)
         if not v_data:
             raise AppError(f"Variant {item.product_variant_id} not found", status_code=400)
+
+        prod = v_data.get("products", {})
+        if is_freebies_product_row(prod, reward_category_id):
+            raise AppError("Free gift items cannot be purchased directly.", status_code=403)
+        if prod.get("status") and prod.get("status") != "published":
+            raise AppError(f"Product '{prod.get('name', 'Item')}' is no longer available.", status_code=400)
         
         # Calculate available stock
         available = v_data["stock"] - v_data.get("reserved_stock", 0)
@@ -140,7 +157,6 @@ def create_order(order: OrderCreate, request: Request, background_tasks: Backgro
             raise AppError(f"Insufficient stock. Only {available} left.", status_code=400)
 
         # Calculate Price
-        prod = v_data.get("products", {})
         base_price = float(prod.get("base_price") or 0)
         sale_price = prod.get("sale_price")
         
@@ -179,6 +195,15 @@ def create_order(order: OrderCreate, request: Request, background_tasks: Backgro
             "category_id": prod.get("category_id"),
             "total_price": item_total
         })
+
+    # 3b. Validate optional ₹0 Freebie items (excluded from subtotal, coupons, shipping, GST, and payment total)
+    rpc_freebie_items = validate_order_freebies(
+        supabase,
+        paid_variant_map=variant_map,
+        paid_items=order.items,
+        freebie_items=order.freebie_items,
+        now=now,
+    )
         
     coupon_id = None
     discount_amount = 0.0
@@ -265,6 +290,8 @@ def create_order(order: OrderCreate, request: Request, background_tasks: Backgro
             "total_price": float(item.quantity * item.unit_price)
         } for item in order.items]
     }
+    if rpc_freebie_items:
+        rpc_args["p_freebie_items"] = rpc_freebie_items
 
     try:
         rpc_res = supabase.rpc("create_online_order", rpc_args).execute()

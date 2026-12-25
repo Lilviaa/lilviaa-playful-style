@@ -239,17 +239,25 @@ function InvoicePage() {
               {items.map((item: any, idx: number) => {
                 const product = item.product_variants?.products || {};
                 const variant = item.product_variants || {};
+                const isFreebie = Boolean(item.is_freebie) || Number(item.unit_price) === 0;
                 return (
                   <tr key={item.id} className="bg-[#FCF8F2] print:break-inside-avoid">
                     <td className="py-2 px-3 font-semibold">{idx + 1}</td>
                     <td className="py-2 px-3">
-                      <div className="font-bold">{product.name || 'Unknown Product'}</div>
+                      <div className="font-bold">
+                        {product.name || 'Unknown Product'}
+                        {isFreebie && (
+                          <span className="ml-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-700">
+                            Free Gift
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[#8C6D56] text-[10px] mt-0.5">SKU: {variant.sku || 'N/A'}</div>
                     </td>
                     <td className="py-2 px-3 text-center font-medium">{variant.size || 'N/A'}</td>
                     <td className="py-2 px-3 text-center font-medium">{item.quantity}</td>
-                    <td className="py-2 px-3 text-right font-medium">{formatINR(item.unit_price)}</td>
-                    <td className="py-2 px-3 text-right font-bold">{formatINR(item.total_price)}</td>
+                    <td className="py-2 px-3 text-right font-medium">{isFreebie ? 'FREE' : formatINR(item.unit_price)}</td>
+                    <td className="py-2 px-3 text-right font-bold">{isFreebie ? 'FREE' : formatINR(item.total_price)}</td>
                   </tr>
                 );
               })}

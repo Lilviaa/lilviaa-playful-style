@@ -187,16 +187,27 @@ export function OrderDetailDrawer({ order, isOpen, onClose, onPrint }: OrderDeta
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-cocoa truncate">{item.product_name_snapshot}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-cocoa truncate">{item.product_name_snapshot}</p>
+                      {((item as any).is_freebie || item.price_at_purchase === 0) && (
+                        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                          Free Gift
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-muted-foreground mt-0.5">
                       {item.color} • {item.size}
                     </p>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Qty: {item.quantity} × {formatINR(item.price_at_purchase)}
+                      Qty: {item.quantity} × {((item as any).is_freebie || item.price_at_purchase === 0) ? "FREE" : formatINR(item.price_at_purchase)}
                     </p>
                   </div>
                   <div className="text-right font-semibold text-cocoa shrink-0">
-                    {formatINR(item.price_at_purchase * item.quantity)}
+                    {((item as any).is_freebie || item.price_at_purchase === 0) ? (
+                      <span className="text-emerald-700">FREE</span>
+                    ) : (
+                      formatINR(item.price_at_purchase * item.quantity)
+                    )}
                   </div>
                 </div>
               ))}

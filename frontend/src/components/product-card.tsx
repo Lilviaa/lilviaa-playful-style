@@ -6,6 +6,7 @@ import { useWishlist } from "@/lib/wishlist";
 import { cn, getOptimizedImageUrl } from "@/lib/utils";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { toast } from "sonner";
+import { isFreebiesProduct } from "@/lib/freebies/freebies-filter";
 
 const tagStyles: Record<string, string> = {
   new: "bg-mint text-cocoa",
@@ -21,8 +22,14 @@ export function ProductCard({ product }: { product: Product }) {
   
   const hasMultipleVariants = product.variants && product.variants.length > 1;
 
+  const isFreebie = isFreebiesProduct(product);
+
   const toggleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
+    if (isFreebie) {
+      toast.info("Free gifts can only be claimed from your cart.");
+      return;
+    }
     if (inWishlist) {
       removeFromWishlist(product.slug);
     } else {
@@ -79,6 +86,11 @@ export function ProductCard({ product }: { product: Product }) {
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+
+    if (isFreebie) {
+      toast.info("This item is only available as a free gift in your cart.");
+      return;
+    }
     
     if (hasMultipleVariants) {
       navigate({ to: "/products/$slug", params: { slug: product.slug } });
@@ -100,6 +112,8 @@ export function ProductCard({ product }: { product: Product }) {
       qty: 1,
       max_qty: defaultVariant.stock || 10,
       variant_id: defaultVariant.id,
+      category: product.category,
+      category_id: product.category_id,
     });
     
     toast.success("Added to cart!");

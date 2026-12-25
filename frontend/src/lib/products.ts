@@ -7,6 +7,7 @@ export type Product = {
   image: string;
   gallery: string[];
   category: "kurta" | "shirt" | "ethnic" | "party" | string;
+  category_id?: string;
   gender: "boys" | "girls" | "unisex" | string;
   ageRange: string;
   sizes: string[];
