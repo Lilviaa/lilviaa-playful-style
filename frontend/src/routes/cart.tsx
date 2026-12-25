@@ -112,8 +112,16 @@ function CartPage() {
                   <div className="mt-auto flex items-center justify-between">
                     <div className="flex items-center rounded-full bg-sand">
                       <button
-                        onClick={() => setQty(it.slug, it.size, it.qty - 1, it.variant_id)}
+                        onClick={() => {
+                          if (it.qty <= 1) {
+                            remove(it.slug, it.size, it.variant_id);
+                            toast.success("Removed from cart");
+                          } else {
+                            setQty(it.slug, it.size, it.qty - 1, it.variant_id);
+                          }
+                        }}
                         className="p-2 text-cocoa"
+                        aria-label="Decrease quantity"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>

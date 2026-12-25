@@ -145,7 +145,7 @@ function ProductDetailContent({ product }: { product: Product }) {
   let displayPrice = product.price;
   let displayCompareAt = product.compareAt;
 
-  if (activeVariant?.price_override) {
+  if (activeVariant?.price_override !== null && activeVariant?.price_override !== undefined) {
     if (product.compareAt && product.compareAt > 0) {
       const discountMultiplier = product.price / product.compareAt;
       displayCompareAt = activeVariant.price_override;

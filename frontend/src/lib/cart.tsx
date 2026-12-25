@@ -102,16 +102,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const res = await response.json();
       console.log(`[Cart] DB returned ${res.length} items`);
 
+      const nowMs = Date.now();
       const mappedItems: CartItem[] = res.map((row: any) => {
         const variant = row.product_variants;
         const product = variant.products;
 
-        let price = product.base_price;
-        if (product.is_sale_active) price = product.sale_price;
-        if (variant.price_override) {
-          price = product.is_sale_active
-            ? Math.floor(variant.price_override * (product.sale_price / product.base_price))
-            : variant.price_override;
+        const basePrice = Number(product.base_price ?? 0);
+        const rawSalePrice = product.sale_price;
+        let isSaleActive = Boolean(product.is_sale_active);
+        if (!isSaleActive && rawSalePrice !== null && rawSalePrice !== undefined && Number(rawSalePrice) > 0) {
+          isSaleActive = true;
+          if (product.sale_start && nowMs < Date.parse(product.sale_start)) {
+            isSaleActive = false;
+          }
+          if (product.sale_end && nowMs > Date.parse(product.sale_end)) {
+            isSaleActive = false;
+          }
+        }
+
+        let price = isSaleActive ? Number(rawSalePrice) : basePrice;
+        const hasPriceOverride = variant.price_override !== null && variant.price_override !== undefined;
+        if (hasPriceOverride) {
+          const overrideVal = Number(variant.price_override);
+          price =
+            isSaleActive && basePrice > 0
+              ? Math.floor(overrideVal * (Number(rawSalePrice) / basePrice))
+              : overrideVal;
         }
 
           let imageUrl = product.image_url || "";
@@ -209,15 +225,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const remove: CartCtx["remove"] = async (slug, size, variant_id) => {
+    const matched = items.find((p) => p.slug === slug && p.size === size);
+    const effectiveVariantId = variant_id || matched?.variant_id;
+
     setItems((prev) => {
       const next = prev.filter((p) => !(p.slug === slug && p.size === size));
       writeCache(next);
       return next;
     });
 
-    if (user && variant_id) {
+    if (user && effectiveVariantId) {
       try {
-        await apiFetch(`/cart/${variant_id}`, { method: "DELETE" });
+        await apiFetch(`/cart/${effectiveVariantId}`, { method: "DELETE" });
       } catch (e) {
         console.error(e);
         await fetchBackendCart();
@@ -226,6 +245,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const setQty: CartCtx["setQty"] = async (slug, size, qty, variant_id) => {
+    if (qty <= 0) {
+      await remove(slug, size, variant_id);
+      return;
+    }
+
     setItems((prev) => {
       const next = prev.map((p) =>
         p.slug === slug && p.size === size

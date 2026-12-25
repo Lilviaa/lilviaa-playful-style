@@ -343,12 +343,12 @@ export function FreebieSelectionSheet({
       ) : (
         <motion.div
           key="gift-grid"
-          ref={gridScrollRef}
+          ref={isMobile ? gridScrollRef : undefined}
           initial={prefersReducedMotion ? false : { opacity: 0, x: -12 }}
           animate={{ opacity: 1, x: 0 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -12 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-          className="h-full overflow-y-auto overscroll-contain pr-0.5"
+          className={isMobile ? "h-full overflow-y-auto overscroll-contain pr-0.5" : "pr-0.5"}
         >
           {renderGridContent()}
         </motion.div>
@@ -405,7 +405,7 @@ export function FreebieSelectionSheet({
   // Desktop Centered Modal (>= 768px)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] max-w-4xl flex-col overflow-hidden rounded-3xl border-border bg-cream p-0 shadow-pop">
+      <DialogContent className="!flex !flex-col gap-0 max-h-[88vh] max-w-4xl overflow-hidden rounded-3xl border-border bg-cream p-0 shadow-pop">
         <DialogHeader className="shrink-0 border-b border-border/60 bg-gradient-to-r from-blush/20 via-cream to-mint/20 px-6 py-4 text-left">
           <div className="flex items-center justify-between gap-3 pr-8">
             <div className="flex items-center gap-3">
@@ -424,7 +424,12 @@ export function FreebieSelectionSheet({
           </div>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-hidden p-6">{innerContent}</div>
+        <div
+          ref={!isMobile ? gridScrollRef : undefined}
+          className="min-h-0 flex-1 max-h-[calc(88vh-88px)] overflow-y-auto overscroll-contain p-6"
+        >
+          {innerContent}
+        </div>
       </DialogContent>
     </Dialog>
   );
