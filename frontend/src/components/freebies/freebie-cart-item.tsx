@@ -69,22 +69,19 @@ export function FreebieCartItem({
         </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
             <button
               type="button"
               onClick={() => onChangeGift(gift)}
-              className="inline-flex cursor-pointer items-center gap-1 text-primary transition-colors hover:text-primary/80 hover:underline"
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full bg-primary/10 px-3 text-primary transition-colors hover:bg-primary/15"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Change Gift
+              <RefreshCw className="h-3 w-3" />
+              Change
             </button>
-            <span className="text-border" aria-hidden="true">
-              |
-            </span>
             <button
               type="button"
               onClick={() => onRemoveGift(gift)}
-              className="cursor-pointer text-muted-foreground transition-colors hover:text-red-600 hover:underline"
+              className="inline-flex min-h-[34px] cursor-pointer items-center rounded-full px-2 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
             >
               Remove
             </button>
