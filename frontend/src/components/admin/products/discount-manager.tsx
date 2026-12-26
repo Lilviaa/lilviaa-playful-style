@@ -31,8 +31,8 @@ export function DiscountManager({ children }: { children: React.ReactNode }) {
     products?.filter((p) => {
       const searchLower = search.toLowerCase();
       const matchesSearch =
-        p.name.toLowerCase().includes(searchLower) ||
-        p.variants?.some((v) => v.sku.toLowerCase().includes(searchLower));
+        (p.name || "").toLowerCase().includes(searchLower) ||
+        Boolean(p.variants?.some((v) => (v.sku || "").toLowerCase().includes(searchLower)));
 
       const matchesFilter = showOnlyDiscounts ? p.sale_price !== null : true;
 
