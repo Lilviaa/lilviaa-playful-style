@@ -28,7 +28,7 @@ export function HeroBannerEditor() {
 
   useEffect(() => {
     if (banners) {
-      const hero = banners.find(b => b.type === "hero");
+      const hero = banners.find((b: Banner) => b.type === "hero");
       if (hero && !localBanner) {
         setLocalBanner({ ...hero });
       } else if (!hero && !localBanner) {
@@ -73,7 +73,7 @@ export function HeroBannerEditor() {
 
   const hasUnsavedChanges = () => {
     if (!banners || !slides || !localBanner) return false;
-    const hero = banners.find(b => b.type === "hero");
+    const hero = banners.find((b: Banner) => b.type === "hero");
     
     // Compare banner
     if (hero) {

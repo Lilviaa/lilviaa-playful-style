@@ -19,7 +19,7 @@ export function FeaturedCarouselEditor() {
   const isUpdating = isUpdatingFeatured || isUpdatingSection;
 
   // Need products to show name/image of the featured items
-  const { data: products = [], isLoading: isLoadingProducts } = useProducts("all");
+  const { data: products = [], isLoading: isLoadingProducts } = useProducts();
 
   const [featured, setFeatured] = useState<FeaturedProduct[]>([]);
   const [section, setSection] = useState<CmsSection | null>(null);
@@ -330,7 +330,7 @@ export function FeaturedCarouselEditor() {
                       </div>
                       <div>
                         <p className="text-sm font-medium text-cocoa">{product.name}</p>
-                        <p className="text-xs text-muted-foreground">₹{product.price}</p>
+                        <p className="text-xs text-muted-foreground">₹{product.sale_price ?? product.base_price}</p>
                       </div>
                     </div>
                     <Plus className="h-4 w-4 text-muted-foreground" />
