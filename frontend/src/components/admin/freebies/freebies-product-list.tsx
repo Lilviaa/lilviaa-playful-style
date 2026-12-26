@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/admin/products/status-badge";
 import type { ProductWithDetails } from "@/lib/admin/products-api";
 import { DEFAULT_FREEBIES_CATEGORY_SLUG } from "@/lib/freebies";
-import { getOptimizedImageUrl } from "@/lib/utils";
+import { getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 
 interface FreebiesProductListProps {
   products: ProductWithDetails[];
@@ -118,10 +118,7 @@ export function FreebiesProductList({
                         alt={product.name}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         loading="lazy"
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          if (img.src !== imageUrl) img.src = imageUrl;
-                        }}
+                        onError={(e) => handleImageFallback(e, imageUrl)}
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-muted-foreground">

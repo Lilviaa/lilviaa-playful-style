@@ -7,18 +7,16 @@ import {
   ChevronRight,
   Gift,
   Maximize2,
-  X,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import type { Product } from "@/lib/products";
 import { formatINR } from "@/lib/cart";
-import { cn, getOptimizedImageUrl } from "@/lib/utils";
+import { cn, FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import {
   getVariantRemainingStock,
   type AddFreebieGiftInput,
   type SelectedFreebie,
 } from "@/lib/freebies";
+import { FreebieImageViewer } from "./freebie-image-viewer";
 
 interface FreebieQuickViewProps {
   product: Product;
@@ -53,12 +51,11 @@ export function FreebieQuickView({
     const raw = product.gallery?.filter(Boolean) ?? [];
     if (raw.length > 0) return raw;
     if (product.image) return [product.image];
-    return ["/fallback-image.jpg"];
+    return [FALLBACK_IMAGE_URL];
   }, [product.gallery, product.image]);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
   const [confirmState, setConfirmState] = useState<"idle" | "added">("idle");
 
   useEffect(() => {
@@ -207,11 +204,7 @@ export function FreebieQuickView({
             transition={{ duration: prefersReducedMotion ? 0 : 0.22 }}
             onClick={() => setFullscreenOpen(true)}
             className="h-full w-full cursor-zoom-in object-cover"
-            onError={(e) => {
-              const img = e.currentTarget;
-              const raw = gallery[activeIndex];
-              if (raw && img.src !== raw) img.src = raw;
-            }}
+            onError={(e) => handleImageFallback(e, gallery[activeIndex])}
           />
         </AnimatePresence>
 
@@ -286,8 +279,9 @@ export function FreebieQuickView({
             >
               <img
                 src={getOptimizedImageUrl(src, 140, 75)}
-                alt=""
+                alt={`${product.name} thumbnail ${idx + 1}`}
                 className="h-full w-full object-cover"
+                onError={(e) => handleImageFallback(e, src)}
               />
             </button>
           ))}
@@ -486,70 +480,14 @@ export function FreebieQuickView({
         </div>
       )}
 
-      {/* Fullscreen image preview with pinch-to-zoom & zoom toggle */}
-      <AnimatePresence>
-        {fullscreenOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Fullscreen preview of ${product.name}`}
-            className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-cocoa/95 p-4"
-            onClick={() => {
-              setFullscreenOpen(false);
-              setZoomed(false);
-            }}
-          >
-            <div className="mb-3 flex w-full max-w-2xl items-center justify-between text-cream">
-              <span className="truncate text-sm font-semibold">{product.name}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setZoomed((z) => !z);
-                  }}
-                  aria-label={zoomed ? "Zoom out" : "Zoom in"}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-cream/15 text-cream hover:bg-cream/25"
-                >
-                  {zoomed ? <ZoomOut className="h-5 w-5" /> : <ZoomIn className="h-5 w-5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFullscreenOpen(false);
-                    setZoomed(false);
-                  }}
-                  aria-label="Close fullscreen preview"
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-cream/15 text-cream hover:bg-cream/25"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="relative max-h-[82dvh] w-full max-w-2xl overflow-auto rounded-2xl"
-              style={{ touchAction: "pinch-zoom pan-x pan-y" }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img
-                src={getOptimizedImageUrl(gallery[activeIndex], 1200, 90)}
-                alt={product.name}
-                onDoubleClick={() => setZoomed((z) => !z)}
-                className={cn(
-                  "mx-auto max-h-[80dvh] rounded-2xl object-contain transition-transform duration-300",
-                  zoomed ? "scale-175 cursor-zoom-out" : "scale-100 cursor-zoom-in",
-                )}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Fullscreen image preview with swipe, pinch-to-zoom, and double-tap zoom */}
+      <FreebieImageViewer
+        open={fullscreenOpen}
+        onClose={() => setFullscreenOpen(false)}
+        images={gallery}
+        initialIndex={activeIndex}
+        productName={product.name}
+      />
     </motion.div>
   );
 }

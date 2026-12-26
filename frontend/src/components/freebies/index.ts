@@ -1,6 +1,7 @@
 export * from "./animated-gift-box";
 export * from "./freebie-celebration";
 export * from "./freebie-compact-card";
+export * from "./freebie-image-viewer";
 export * from "./freebie-quick-view";
 export * from "./freebie-mobile-size-panel";
 export * from "./freebie-selection-sheet";

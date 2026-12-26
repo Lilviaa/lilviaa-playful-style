@@ -87,7 +87,9 @@ export function ImageUploader({ images, onChange }: ImageUploaderProps) {
 
     canvas.toBlob((blob) => {
       if (!blob) return;
-      const rotatedFile = new File([blob], `rotated_${Date.now()}.webp`, { type: "image/webp" });
+      const mimeType = blob.type || "image/webp";
+      const ext = mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg" : "webp";
+      const rotatedFile = new File([blob], `rotated_${Date.now()}.${ext}`, { type: mimeType });
       const newImages = [...images];
       
       // We change the ID to a local one so the backend deletes the old image and uploads this new one.
@@ -100,7 +102,7 @@ export function ImageUploader({ images, onChange }: ImageUploaderProps) {
       };
       
       onChange(newImages);
-    }, "image/webp", 1.0);
+    }, "image/webp", 0.95);
   };
 
   return (
@@ -112,7 +114,7 @@ export function ImageUploader({ images, onChange }: ImageUploaderProps) {
             type="file" 
             ref={fileInputRef} 
             className="hidden" 
-            accept="image/webp" 
+            accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,.gif" 
             multiple 
             onChange={handleFileChange} 
           />
@@ -126,7 +128,7 @@ export function ImageUploader({ images, onChange }: ImageUploaderProps) {
         <div className="rounded-lg border border-dashed border-border p-12 text-center flex flex-col items-center justify-center bg-sand/30">
           <ImageIcon className="h-10 w-10 text-muted-foreground/50 mb-4" />
           <p className="text-sm font-medium text-cocoa">No images uploaded</p>
-          <p className="text-xs text-muted-foreground mt-1">Upload multiple images for the product (.webp only, drag to reorder).</p>
+          <p className="text-xs text-muted-foreground mt-1">Upload multiple images for the product (JPG, PNG, WebP, AVIF, GIF — drag to reorder).</p>
         </div>
       ) : (
         <DragDropContext onDragEnd={handleDragEnd}>

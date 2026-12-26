@@ -295,20 +295,27 @@ export function useSaveProduct() {
         for (const [index, img] of data.images.entries()) {
           if (img.file) {
             // 1. Request presigned URL
+            const contentType = img.file.type || 'application/octet-stream';
             const reqRes = await apiFetch('/admin/products/upload/request-url', {
               method: 'POST',
-              body: JSON.stringify({ filename: img.file.name, content_type: img.file.type })
+              body: JSON.stringify({ filename: img.file.name, content_type: contentType })
             });
-            if (!reqRes.ok) throw new Error("Failed to get upload URL");
+            if (!reqRes.ok) {
+              const err = await reqRes.json().catch(() => ({}));
+              throw new Error(err.detail || "Failed to get upload URL");
+            }
             const { upload_url, file_path } = await reqRes.json();
             
             // 2. PUT to Supabase via backend (with apiFetch)
             const uploadRes = await apiFetch(upload_url, {
               method: 'PUT',
               body: img.file,
-              headers: { 'Content-Type': img.file.type }
+              headers: { 'Content-Type': contentType }
             });
-            if (!uploadRes.ok) throw new Error("Failed to upload image");
+            if (!uploadRes.ok) {
+              const err = await uploadRes.json().catch(() => ({}));
+              throw new Error(err.detail || "Failed to upload image");
+            }
             
             // 3. Confirm upload
             const confirmRes = await apiFetch('/admin/products/upload/confirm', {

@@ -82,16 +82,20 @@ function mapFrontendBanner(b: Banner): any {
 
 export async function uploadCmsImage(file: File): Promise<string> {
   try {
+    const contentType = file.type || "application/octet-stream";
     // 1. Request upload URL
     const reqRes = await apiFetch("/admin/cms/upload/request-url", {
       method: "POST",
       body: JSON.stringify({
         filename: file.name,
-        content_type: file.type,
+        content_type: contentType,
       })
     });
     
-    if (!reqRes.ok) throw new Error("Failed to get upload URL");
+    if (!reqRes.ok) {
+      const err = await reqRes.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to get upload URL");
+    }
     const { upload_url, public_url } = await reqRes.json();
     
     // 2. Upload file bytes directly
@@ -99,16 +103,19 @@ export async function uploadCmsImage(file: File): Promise<string> {
       method: "PUT",
       body: file,
       headers: {
-        "Content-Type": file.type
+        "Content-Type": contentType
       }
     });
     
-    if (!uploadRes.ok) throw new Error("Failed to upload image");
+    if (!uploadRes.ok) {
+      const err = await uploadRes.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to upload image");
+    }
     
     return public_url;
   } catch (error) {
     console.error("Upload error:", error);
-    toast.error("Failed to upload image");
+    toast.error(error instanceof Error ? error.message : "Failed to upload image");
     throw error;
   }
 }

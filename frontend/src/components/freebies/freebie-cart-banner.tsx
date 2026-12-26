@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
+import { FALLBACK_IMAGE_URL, handleImageFallback } from "@/lib/utils";
 import type { Product } from "@/lib/products";
 import type {
   AddFreebieGiftInput,
@@ -292,7 +293,8 @@ export function FreebieCartBanner({
       <AnimatePresence>
         {flyingThumb && (
           <motion.img
-            src={flyingThumb.image || "/fallback-image.jpg"}
+            src={flyingThumb.image || FALLBACK_IMAGE_URL}
+            onError={(e) => handleImageFallback(e, flyingThumb.image)}
             alt=""
             aria-hidden="true"
             initial={{

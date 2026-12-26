@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Gift } from "lucide-react";
+import { Check, Gift, Maximize2 } from "lucide-react";
 import type { Product } from "@/lib/products";
-import { cn, getOptimizedImageUrl } from "@/lib/utils";
+import { cn, FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import {
   getVariantRemainingStock,
   type AddFreebieGiftInput,
   type SelectedFreebie,
 } from "@/lib/freebies";
+import { FreebieImageViewer } from "./freebie-image-viewer";
 
 interface FreebieMobileSizePanelProps {
   product: Product;
@@ -40,6 +41,14 @@ export function FreebieMobileSizePanel({
   const prefersReducedMotion = useReducedMotion();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [confirmState, setConfirmState] = useState<"idle" | "added">("idle");
+  const [viewerOpen, setViewerOpen] = useState(false);
+
+  const gallery = useMemo(() => {
+    const raw = product.gallery?.filter(Boolean) ?? [];
+    if (raw.length > 0) return raw;
+    if (product.image) return [product.image];
+    return [FALLBACK_IMAGE_URL];
+  }, [product.gallery, product.image]);
 
   const sizeOptions = useMemo(() => {
     const variants = product.variants ?? [];
@@ -148,19 +157,36 @@ export function FreebieMobileSizePanel({
       transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       className="flex flex-col items-center px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+14px)] text-center"
     >
-      {/* Single moderately sized product image */}
-      <div className="relative h-36 w-36 overflow-hidden rounded-3xl border-2 border-card bg-sand/40 shadow-cute">
+      {/* Single moderately sized tappable product image with top-right expand icon */}
+      <button
+        type="button"
+        onClick={() => setViewerOpen(true)}
+        aria-label={`View full image of ${product.name}`}
+        className="group relative h-36 w-36 cursor-pointer overflow-hidden rounded-3xl border-2 border-card bg-sand/40 shadow-cute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] transition-transform"
+      >
         <img
           ref={imgRef}
-          src={product.image ? getOptimizedImageUrl(product.image, 360, 82) : "/fallback-image.jpg"}
+          src={product.image ? getOptimizedImageUrl(product.image, 360, 82) : FALLBACK_IMAGE_URL}
           alt={product.name}
-          className="h-full w-full object-cover"
-          onError={(e) => {
-            const img = e.currentTarget;
-            if (product.image && img.src !== product.image) img.src = product.image;
-          }}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          onError={(e) => handleImageFallback(e, product.image)}
         />
-      </div>
+        <span
+          aria-hidden="true"
+          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white shadow-sm backdrop-blur-sm transition-transform group-hover:scale-105"
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </span>
+      </button>
+
+      {/* Fullscreen image preview viewer (returns cleanly to this exact size panel on close) */}
+      <FreebieImageViewer
+        open={viewerOpen}
+        onClose={() => setViewerOpen(false)}
+        images={gallery}
+        initialIndex={0}
+        productName={product.name}
+      />
 
       {/* Product name + FREE · ₹0 badge */}
       <h3 className="mt-3.5 line-clamp-2 max-w-[260px] font-display text-xl font-semibold leading-tight text-cocoa">

@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Gift, RefreshCw, Trash2 } from "lucide-react";
 import { formatINR } from "@/lib/cart";
-import { getOptimizedImageUrl } from "@/lib/utils";
+import { FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import type { SelectedFreebie } from "@/lib/freebies";
 
 interface FreebieCartItemProps {
@@ -38,13 +38,10 @@ export function FreebieCartItem({
     >
       <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-2xl bg-sand/40">
         <img
-          src={gift.image ? getOptimizedImageUrl(gift.image, 200, 75) : "/fallback-image.jpg"}
+          src={gift.image ? getOptimizedImageUrl(gift.image, 200, 75) : FALLBACK_IMAGE_URL}
           alt={gift.name}
           className="h-full w-full object-cover"
-          onError={(e) => {
-            const img = e.currentTarget;
-            if (gift.image && img.src !== gift.image) img.src = gift.image;
-          }}
+          onError={(e) => handleImageFallback(e, gift.image)}
         />
       </div>
 

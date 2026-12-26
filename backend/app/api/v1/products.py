@@ -243,7 +243,7 @@ def get_product_by_slug(slug: str, request: Request, response: Response):
             pass
 
     query = supabase.table("products").select(
-        "*, category:categories(slug), product_images(*), product_variants(*)"
+        "*, category:categories(slug, is_reward_only), product_images(*), product_variants(*)"
     ).eq("slug", slug)
     
     if not is_admin:

@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { Product } from "@/lib/products";
 import { formatINR } from "@/lib/cart";
-import { cn, getOptimizedImageUrl } from "@/lib/utils";
+import { cn, FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import {
   getVariantRemainingStock,
   type AddFreebieGiftInput,
@@ -210,14 +210,11 @@ export function FreebieSelectionSheet({
                   aria-label={`Quick view ${product.name}`}
                 >
                   <img
-                    src={product.image ? getOptimizedImageUrl(product.image, 360, 78) : "/fallback-image.jpg"}
+                    src={product.image ? getOptimizedImageUrl(product.image, 360, 78) : FALLBACK_IMAGE_URL}
                     alt={product.name}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      if (product.image && img.src !== product.image) img.src = product.image;
-                    }}
+                    onError={(e) => handleImageFallback(e, product.image)}
                   />
                 </button>
 
@@ -361,6 +358,21 @@ export function FreebieSelectionSheet({
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent
+          onPointerDownOutside={(e) => {
+            if ((e.target as HTMLElement | null)?.closest?.("[data-freebie-image-viewer]")) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            if ((e.target as HTMLElement | null)?.closest?.("[data-freebie-image-viewer]")) {
+              e.preventDefault();
+            }
+          }}
+          onEscapeKeyDown={(e) => {
+            if (document.querySelector("[data-freebie-image-viewer]")) {
+              e.preventDefault();
+            }
+          }}
           className={cn(
             "flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl border-border bg-cream px-4 pb-[env(safe-area-inset-bottom)]",
             quickViewProduct ? "h-auto" : "h-[88dvh]",
@@ -405,7 +417,24 @@ export function FreebieSelectionSheet({
   // Desktop Centered Modal (>= 768px)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!flex !flex-col gap-0 max-h-[88vh] max-w-4xl overflow-hidden rounded-3xl border-border bg-cream p-0 shadow-pop">
+      <DialogContent
+        onPointerDownOutside={(e) => {
+          if ((e.target as HTMLElement | null)?.closest?.("[data-freebie-image-viewer]")) {
+            e.preventDefault();
+          }
+        }}
+        onInteractOutside={(e) => {
+          if ((e.target as HTMLElement | null)?.closest?.("[data-freebie-image-viewer]")) {
+            e.preventDefault();
+          }
+        }}
+        onEscapeKeyDown={(e) => {
+          if (document.querySelector("[data-freebie-image-viewer]")) {
+            e.preventDefault();
+          }
+        }}
+        className="!flex !flex-col gap-0 max-h-[88vh] max-w-4xl overflow-hidden rounded-3xl border-border bg-cream p-0 shadow-pop"
+      >
         <DialogHeader className="shrink-0 border-b border-border/60 bg-gradient-to-r from-blush/20 via-cream to-mint/20 px-6 py-4 text-left">
           <div className="flex items-center justify-between gap-3 pr-8">
             <div className="flex items-center gap-3">

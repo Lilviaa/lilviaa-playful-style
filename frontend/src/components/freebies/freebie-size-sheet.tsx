@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/drawer";
 import type { Product } from "@/lib/products";
 import { formatINR } from "@/lib/cart";
-import { cn, getOptimizedImageUrl } from "@/lib/utils";
+import { cn, FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import {
   getVariantRemainingStock,
   type AddFreebieGiftInput,
@@ -97,9 +97,10 @@ export function FreebieSizeSheet({
         <DrawerHeader className="px-0 pt-3 pb-3 text-left">
           <div className="flex items-center gap-3">
             <img
-              src={product.image ? getOptimizedImageUrl(product.image, 160, 75) : "/fallback-image.jpg"}
+              src={product.image ? getOptimizedImageUrl(product.image, 160, 75) : FALLBACK_IMAGE_URL}
               alt={product.name}
               className="h-16 w-16 shrink-0 rounded-2xl bg-sand object-cover"
+              onError={(e) => handleImageFallback(e, product.image)}
             />
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-cocoa">

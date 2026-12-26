@@ -43,22 +43,25 @@ export function formatOrderId(rawOrderId: string | number, displayId?: string): 
   return `ORD-LIL-${strId.substring(0, 6).toUpperCase()}`;
 }
 
-export function getOptimizedImageUrl(url: string, width: number = 400, quality: number = 75): string {
+export const FALLBACK_IMAGE_URL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Crect width='400' height='500' fill='%23f5ede0'/%3E%3Cg fill='none' stroke='%23c4b299' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='135' y='185' width='130' height='110' rx='14'/%3E%3Ccircle cx='175' cy='223' r='11'/%3E%3Cpath d='M145 278l38-36 28 26 22-20 22 30'/%3E%3C/g%3E%3C/svg%3E";
+
+export function handleImageFallback(e: { currentTarget: HTMLImageElement }, rawUrl?: string | null): void {
+  const img = e.currentTarget;
+  if (rawUrl && img.dataset.triedRaw !== "1" && img.src !== rawUrl) {
+    img.dataset.triedRaw = "1";
+    img.src = rawUrl;
+    return;
+  }
+  if (img.src !== FALLBACK_IMAGE_URL) {
+    img.src = FALLBACK_IMAGE_URL;
+  }
+}
+
+export function getOptimizedImageUrl(url: string, _width: number = 400, _quality: number = 75): string {
   if (!url) return "";
-  if (url.startsWith("/") && !url.startsWith("http")) return url;
-  
-  if (typeof window !== "undefined" && window.location.hostname === "localhost") {
-    return url;
-  }
-  
-  // Use Supabase's native image transform for Supabase-hosted images
-  if (url.includes("supabase.co/storage/v1/object/public/")) {
-    return (
-      url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") +
-      `?width=${width}&quality=${quality}&format=webp`
-    );
-  }
-  
-  // For non-Supabase URLs (external images like Unsplash), return as-is
+  // Uploaded images are already resized (max 1200px) and encoded as WebP by the backend.
+  // Supabase's /storage/v1/render/image/public/ transform endpoint returns 403 Forbidden
+  // on this project, so serve the direct public object URL instead.
   return url;
 }

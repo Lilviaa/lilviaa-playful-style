@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Gift, Loader2 } from "lucide-react";
 import type { Product } from "@/lib/products";
 import { formatINR } from "@/lib/cart";
-import { cn, getOptimizedImageUrl } from "@/lib/utils";
+import { cn, FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import {
   getVariantRemainingStock,
   type AddFreebieGiftInput,
@@ -160,14 +160,11 @@ export function FreebieProductCard({
       <div className="relative aspect-[4/4.2] overflow-hidden bg-sand/30">
         <img
           data-freebie-thumb
-          src={product.image ? getOptimizedImageUrl(product.image, 360, 75) : "/fallback-image.jpg"}
+          src={product.image ? getOptimizedImageUrl(product.image, 360, 75) : FALLBACK_IMAGE_URL}
           alt={product.name}
           loading="lazy"
           className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-          onError={(e) => {
-            const img = e.currentTarget;
-            if (product.image && img.src !== product.image) img.src = product.image;
-          }}
+          onError={(e) => handleImageFallback(e, product.image)}
         />
         <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-cocoa shadow-sm">
           <Gift className="h-2.5 w-2.5" />

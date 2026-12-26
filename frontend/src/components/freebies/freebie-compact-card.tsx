@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, CheckCircle2, Gift } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { Product } from "@/lib/products";
-import { getOptimizedImageUrl } from "@/lib/utils";
+import { FALLBACK_IMAGE_URL, getOptimizedImageUrl, handleImageFallback } from "@/lib/utils";
 import { AnimatedGiftBox } from "./animated-gift-box";
 
 interface FreebieCompactCardProps {
@@ -254,13 +254,10 @@ export function FreebieCompactCard({
               aria-label={`Preview free gift ${product.name}`}
             >
               <img
-                src={product.image ? getOptimizedImageUrl(product.image, 160, 75) : "/fallback-image.jpg"}
+                src={product.image ? getOptimizedImageUrl(product.image, 160, 75) : FALLBACK_IMAGE_URL}
                 alt={product.name}
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  if (product.image && img.src !== product.image) img.src = product.image;
-                }}
+                onError={(e) => handleImageFallback(e, product.image)}
               />
               <span className="absolute bottom-1 left-1 rounded-full bg-mint/95 px-1.5 py-0.5 text-[8px] font-extrabold uppercase text-cocoa">
                 Free

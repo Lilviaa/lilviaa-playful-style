@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Heart, Minus, Plus, ShieldCheck, Truck, Ruler, Banknote, Gift, ArrowRight } from "lucide-react";
 import type { Product } from "@/lib/products";
@@ -8,6 +8,7 @@ import { filterOutFreebiesProducts, isFreebiesProduct } from "@/lib/freebies";
 import { formatINR, useCart } from "@/lib/cart";
 import { useWishlist } from "@/lib/wishlist";
 import { useAuth } from "@/lib/auth";
+import { useAdminAuth } from "@/lib/admin/admin-auth";
 import { ProductCard } from "@/components/product-card";
 import { SizeGuide } from "@/components/size-guide";
 import {
@@ -75,14 +76,75 @@ export const Route = createFileRoute("/products/$slug")({
 });
 
 function ProductPage() {
-  const { product, error } = Route.useLoaderData() as { product: Product; error?: string };
+  const { slug } = Route.useParams();
+  const { product: loaderProduct, error: loaderError } = Route.useLoaderData() as {
+    product: Product | null;
+    error?: string;
+  };
+  const { isAdminUser, isLoading: isAdminAuthLoading } = useAdminAuth();
 
-  if (error || !product) {
+  const [adminProduct, setAdminProduct] = useState<Product | null>(null);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [isAdminRetrying, setIsAdminRetrying] = useState(false);
+
+  // SSR runs without a Firebase Bearer token, so admin-only previews (freebies & drafts)
+  // initially receive 404 on the server. Re-fetch once Firebase auth resolves for admins.
+  useEffect(() => {
+    setAdminProduct(null);
+    setAdminError(null);
+    setIsAdminRetrying(false);
+  }, [slug]);
+
+  useEffect(() => {
+    if (loaderProduct || !loaderError) return;
+    if (isAdminAuthLoading || !isAdminUser) return;
+
+    let cancelled = false;
+    setIsAdminRetrying(true);
+    setAdminError(null);
+
+    fetchProduct(slug)
+      .then((fetched) => {
+        if (!cancelled) setAdminProduct(fetched);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setAdminError(err instanceof Error ? err.message : String(err));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsAdminRetrying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loaderProduct, loaderError, isAdminAuthLoading, isAdminUser, slug]);
+
+  const product = loaderProduct || adminProduct;
+  const effectiveError = adminError ?? loaderError;
+
+  // Avoid flashing "Product not found" to logged-in admins before the authenticated retry finishes
+  if (!product && loaderError && (isAdminAuthLoading || isAdminRetrying)) {
+    return <ProductSkeleton />;
+  }
+
+  if (!product) {
+    const isNotFound = effectiveError === "Product not found";
     return (
       <div className="mx-auto max-w-lg px-6 py-24 text-center">
-        <h1 className="font-display text-3xl text-cocoa">Debug Error</h1>
-        <p className="mt-2 text-red-500 font-mono">{error || "Product not found"}</p>
-        <Link to="/shop" className="mt-6 inline-block rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground">
+        <h1 className="font-display text-3xl text-cocoa">
+          {isNotFound ? "We can't find that piece." : "Couldn't load this product."}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {isNotFound
+            ? "It may have sold out, been moved, or be reserved exclusively as a free gift."
+            : effectiveError || "Please try again in a moment."}
+        </p>
+        <Link
+          to="/shop"
+          className="mt-6 inline-block rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground"
+        >
           Back to shop
         </Link>
       </div>

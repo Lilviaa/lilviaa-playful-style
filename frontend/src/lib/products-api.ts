@@ -31,7 +31,7 @@ export async function fetchFeaturedProducts(): Promise<Product[]> {
 }
 
 export async function fetchProduct(slug: string): Promise<Product> {
-  const res = await apiFetch(`/products/${slug}`);
+  const res = await apiFetch(`/products/${encodeURIComponent(slug)}`);
   if (!res.ok) {
     if (res.status === 404) throw new Error("Product not found");
     throw new Error("Failed to fetch product");
