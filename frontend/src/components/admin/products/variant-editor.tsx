@@ -56,8 +56,8 @@ export function VariantEditor({ variants, onChange, basePrice }: VariantEditorPr
               <th className="p-3 font-semibold text-cocoa">Size</th>
               <th className="p-3 font-semibold text-cocoa">SKU</th>
               <th className="p-3 font-semibold text-cocoa w-24">Stock</th>
-              <th className="p-3 font-semibold text-cocoa w-32" title="Leave blank to use the Base Price">
-                Variant Price <span className="text-xs font-normal text-muted-foreground ml-1">(opt)</span>
+              <th className="p-3 font-semibold text-cocoa w-36" title="Pre-sale base price override (leave blank to use Base Price; active sale discount scales proportionally)">
+                Variant MRP <span className="text-xs font-normal text-muted-foreground ml-1">(opt)</span>
               </th>
               <th className="p-3 w-12"></th>
             </tr>

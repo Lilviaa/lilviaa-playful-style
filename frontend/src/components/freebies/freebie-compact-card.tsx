@@ -134,27 +134,17 @@ export function FreebieCompactCard({
         aria-live="polite"
         className="rounded-3xl border border-mint/80 bg-gradient-to-r from-mint/25 via-cream to-blush/20 px-4 py-3.5 shadow-cute"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-semibold leading-tight text-cocoa sm:text-base">
-                <span className="sm:hidden">All free gifts added!</span>
-                <span className="hidden sm:inline">{heading}</span>
-              </p>
-              <p className="text-xs font-semibold text-emerald-700">{counterText}</p>
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CheckCircle2 className="h-5 w-5" />
           </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenPicker()}
-            className="min-h-[36px] shrink-0 cursor-pointer rounded-full border border-border bg-card px-3.5 text-xs font-bold text-cocoa shadow-sm transition-colors hover:bg-sand/60"
-          >
-            Browse
-          </button>
+          <div className="min-w-0">
+            <p className="font-display text-sm font-semibold leading-tight text-cocoa sm:text-base">
+              <span className="sm:hidden">All free gifts added!</span>
+              <span className="hidden sm:inline">{heading}</span>
+            </p>
+            <p className="text-xs font-semibold text-emerald-700">{counterText}</p>
+          </div>
         </div>
 
         {remainderTowardNext > 0 && (
